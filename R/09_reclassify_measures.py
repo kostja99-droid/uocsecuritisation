@@ -8,13 +8,17 @@ derived inductively from the data itself.
 
 Taxonomy (7 categories):
 
-  criminal_enforcement — All coercive state law enforcement actions
+  criminal_enforcement — Coercive state law enforcement actions
       against UOC-MP: criminal prosecution and sentencing, formal
       suspicion notifications, detention/arrest, searches and raids
-      on UOC-MP premises, evidence seizure during operations, and
-      citizenship revocation. These represent the deployment of the
-      security apparatus against the church as an institution and
-      its individual clerics.
+      on UOC-MP premises, and evidence seizure during operations.
+      Represents the deployment of the security apparatus against
+      the church as an institution and its individual clerics.
+
+  citizenship_revocation — Revocation of Ukrainian citizenship of
+      UOC-MP clerics. Qualitatively distinct from criminal
+      enforcement as it strips a person's legal relationship to
+      the state entirely.
 
   legislative_action — Parliamentary and legal instruments: bills,
       laws (e.g. renaming law, ban bill readings), parliamentary
@@ -78,13 +82,15 @@ def classify_measure(notes: str, passage: str, source: str, current: str) -> str
     if "санкц" in pl and "rnbo" not in nl.replace("rnbo","") + "x":
         return "sanction"
 
-    # --- SBU: narrow sanction match, then criminal_enforcement ---
+    # --- SBU: narrow sanction match, citizenship revocation, then criminal_enforcement ---
     if source == "sbu_press_release":
         if any(w in nl for w in ["church sanctions", "sanctions list",
                                   "sanctions package"]):
             return "sanction"
         if "санкції рнбо" in combined or "санкцій рнбо" in combined:
             return "sanction"
+        if "citizenship" in nl or "громадянств" in combined:
+            return "citizenship_revocation"
         return "criminal_enforcement"
 
     # --- Political / parliamentary actions ---

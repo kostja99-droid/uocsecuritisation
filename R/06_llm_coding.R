@@ -62,7 +62,7 @@ For each claim, you receive the matched sentence, its category, the matched term
 
 5. **threat_actor** (UOC-MP/Russia/internal/other/none): Who is doing the threatening? The UOC-MP specifically, Russia broadly, internal enemies/collaborators, another actor, or no actor identified.
 
-6. **extraordinary_measure**: What action beyond normal politics is proposed or implied? Use one of: criminal_enforcement (prosecution, arrest, raids, seizure, citizenship revocation) / legislative_action (bills, laws, votes, interpellations) / autocephaly_initiative (Tomos diplomacy) / ban (direct prohibition) / sanction (RNBO/international sanctions) / dissolution / none
+6. **extraordinary_measure**: What action beyond normal politics is proposed or implied? Use one of: criminal_enforcement (prosecution, arrest, raids, evidence seizure) / citizenship_revocation (stripping citizenship) / legislative_action (bills, laws, votes, interpellations) / autocephaly_initiative (Tomos diplomacy) / ban (direct prohibition) / sanction (RNBO/international sanctions) / dissolution / none
 
 7. **confidence** (1/2/3): 1 = uncertain, ambiguous case; 2 = fairly confident; 3 = clear case.
 
