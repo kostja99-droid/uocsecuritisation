@@ -135,11 +135,38 @@ patch_sbu_dates <- function(
     cat(sprintf("  Patched %d securitising SBU rows\n", patched_sec))
   }
 
+  # ── Drop out-of-scope articles (outside 2018-2025) ──
+  out_of_scope <- !is.na(coded$year) & coded$year != "" &
+                  (as.integer(coded$year) < 2018 | as.integer(coded$year) > 2025)
+  n_dropped <- sum(out_of_scope, na.rm = TRUE)
+  if (n_dropped > 0) {
+    dropped_years <- table(coded$year[out_of_scope])
+    cat(sprintf("\n  Dropping %d rows outside analysis window (2018-2025):\n", n_dropped))
+    print(dropped_years)
+    coded <- coded[!out_of_scope, ]
+    write.csv(coded, coded_csv, row.names = FALSE)
+    cat(sprintf("  Rewritten: %s\n", coded_csv))
+  }
+
+  if (file.exists(sec_csv)) {
+    sec <- read.csv(sec_csv, stringsAsFactors = FALSE)
+    out_sec <- !is.na(sec$year) & sec$year != "" &
+               (as.integer(sec$year) < 2018 | as.integer(sec$year) > 2025)
+    n_dropped_sec <- sum(out_sec, na.rm = TRUE)
+    if (n_dropped_sec > 0) {
+      cat(sprintf("  Dropping %d out-of-scope rows from securitising CSV\n", n_dropped_sec))
+      sec <- sec[!out_sec, ]
+      write.csv(sec, sec_csv, row.names = FALSE)
+    }
+  }
+
   # ── Summary ──
   cat(sprintf("\n%s\nSBU DATE PATCHING COMPLETE\n%s\n", strrep("=", 50), strrep("=", 50)))
 
-  # Show juncture distribution
   sbu_patched <- coded[coded$doc_content_type == "sbu_press_release", ]
+  cat(sprintf("SBU articles retained: %d (of %d original)\n", nrow(sbu_patched), n_sbu))
+  if (n_dropped > 0) cat(sprintf("Dropped (outside 2018-2025): %d\n", n_dropped))
+
   cat("\nSBU juncture distribution after patching:\n")
   print(table(sbu_patched$juncture, useNA = "always"))
 
@@ -149,6 +176,7 @@ patch_sbu_dates <- function(
   invisible(list(
     n_patched = patched,
     n_total = n_sbu,
+    n_dropped = n_dropped,
     date_lookup = date_lookup
   ))
 }
