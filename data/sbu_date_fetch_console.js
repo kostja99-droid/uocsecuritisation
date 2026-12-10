@@ -96,6 +96,16 @@
         }
       }
 
+      // Strategy C2: Time+date pattern in raw HTML (e.g. "10:15, 9 серпня 2023")
+      if (!date) {
+        const timeUkRe = /\d{1,2}:\d{2},?\s*(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\s+(20[1-2]\d)/;
+        const m = html.match(timeUkRe);
+        if (m) {
+          date = `${m[3]}-${months[m[2]]}-${m[1].padStart(2,"0")}`;
+          method = "html-time-uk-date";
+        }
+      }
+
       // Strategy D: JSON-LD structured data
       if (!date) {
         const scripts = doc.querySelectorAll('script[type="application/ld+json"]');
@@ -109,22 +119,21 @@
         }
       }
 
-      // Strategy E: Ukrainian date pattern anywhere in first 2000 chars of body
+      // Strategy E: Ukrainian date pattern anywhere in full page HTML
+      // Matches "9 серпня 2023" even when preceded by time like "10:15, 9 серпня 2023"
       if (!date) {
-        const bodyText = (doc.body ? doc.body.textContent : "").substring(0, 2000);
         const ukDateRe = /(\d{1,2})\s+(січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня)\s+(20[1-2]\d)/;
-        const m = bodyText.match(ukDateRe);
+        const m = html.match(ukDateRe);
         if (m) {
           date = `${m[3]}-${months[m[2]]}-${m[1].padStart(2,"0")}`;
           method = "body-text-regex";
         }
       }
 
-      // Strategy F: dd.mm.yyyy anywhere in first 2000 chars
+      // Strategy F: dd.mm.yyyy anywhere in full page HTML
       if (!date) {
-        const bodyText = (doc.body ? doc.body.textContent : "").substring(0, 2000);
         const dotRe = /(\d{2})\.(\d{2})\.(20[1-2]\d)/;
-        const m = bodyText.match(dotRe);
+        const m = html.match(dotRe);
         if (m) {
           date = `${m[3]}-${m[2]}-${m[1]}`;
           method = "body-text-dot";
