@@ -319,7 +319,7 @@ DECISION FIELDS:
 4. securitisation_type: "material" (threat to the physical state), "ontological" (threat to identity/self), "both" (explicitly links material and identity threats), or "neither" (not a securitising move)
 5. referent_object: What is being threatened? "state" (the state apparatus), "nation" (the Ukrainian nation/people), "identity" (national identity/culture), "faith" (the "true" Ukrainian faith), or "other"
 6. threat_actor: Who is doing the threatening? "UOC-MP" (the UOC-MP specifically), "Russia" (Russia broadly), "internal" (internal enemies/collaborators), "other" (another actor), or "none"
-7. extraordinary_measure: What action beyond normal politics is proposed or implied? "ban" (direct ban), "sanction" (personal sanctions), "dissolution" (organisational dissolution), "seizure" (property seizure), "none", or "other"
+7. extraordinary_measure: What action beyond normal politics is proposed or implied? Use one of: "criminal_prosecution" (conviction/sentencing), "criminal_investigation" (formal suspicion/charges), "detention" (arrest), "search_operation" (raids/security operations), "evidence_seizure" (discovery of contraband/propaganda), "citizenship_revocation", "legislative_action" (bills/laws/votes), "autocephaly_initiative" (Tomos diplomacy), "sanction" (RNBO/personal sanctions), "ban" (prohibition), "parliamentary_inquiry" (formal interpellation), "rhetorical_securitisation" (threat framing without specific action), "dissolution", or "none"
 8. confidence: 1 (uncertain), 2 (fairly confident), 3 (clear case)
 9. coder_notes: Any observations, ambiguities, or context worth recording
 
