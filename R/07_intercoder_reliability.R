@@ -63,7 +63,7 @@ draw_validation_sample <- function(
   set.seed(seed)
   sample_df <- coded %>%
     group_by(source_label, sec_label) %>%
-    slice_sample(n = min(n_per_stratum, n())) %>%
+    slice_sample(n = min(n_per_stratum, dplyr::n())) %>%
     ungroup()
 
   cat(sprintf("\nSampled %d passages (%d per stratum where available)\n",
@@ -583,17 +583,17 @@ visualise_agreement <- function(
   # p_e computation, and the final Kappa arithmetic — all on
   # one figure. Designed for a non-technical academic audience.
 
-  n <- nrow(merged)
+  n_total <- nrow(merged)
   tp <- sum(merged$manual_sec & merged$llm_sec)
   tn <- sum(!merged$manual_sec & !merged$llm_sec)
   fp <- sum(!merged$manual_sec & merged$llm_sec)
   fn <- sum(merged$manual_sec & !merged$llm_sec)
 
-  p_o <- (tp + tn) / n
-  p1_yes <- (tp + fp) / n   # LLM rate of "securitising"
-  p2_yes <- (tp + fn) / n   # Human rate of "securitising"
-  p1_no  <- (tn + fn) / n
-  p2_no  <- (tn + fp) / n
+  p_o <- (tp + tn) / n_total
+  p1_yes <- (tp + fp) / n_total   # LLM rate of "securitising"
+  p2_yes <- (tp + fn) / n_total   # Human rate of "securitising"
+  p1_no  <- (tn + fn) / n_total
+  p2_no  <- (tn + fp) / n_total
   p_e    <- (p1_yes * p2_yes) + (p1_no * p2_no)
   kappa_val <- (p_o - p_e) / (1 - p_e)
 
@@ -616,7 +616,7 @@ visualise_agreement <- function(
     # Title
     grid.text("Cohen's Kappa: Step-by-Step Calculation",
               x = 0.5, y = 0.96, gp = gpar(fontsize = 15, fontface = "bold", col = col_text))
-    grid.text(sprintf("Inter-coder reliability for is_securitising (n = %d)", n),
+    grid.text(sprintf("Inter-coder reliability for is_securitising (n = %d)", n_total),
               x = 0.5, y = 0.925, gp = gpar(fontsize = 10, col = col_muted))
 
     # ── Confusion matrix (left side) ──
@@ -666,7 +666,7 @@ visualise_agreement <- function(
               gp = gpar(fontsize = 11, fontface = "bold", col = col_accent))
     grid.text(sprintf("%d", fn + tn), x = 0.33, y = 0.52,
               gp = gpar(fontsize = 11, fontface = "bold", col = col_accent))
-    grid.text(sprintf("%d", n), x = 0.44, y = 0.52,
+    grid.text(sprintf("%d", n_total), x = 0.44, y = 0.52,
               gp = gpar(fontsize = 11, fontface = "bold", col = col_text))
 
     # ── Step-by-step arithmetic (right side) ──
@@ -678,7 +678,7 @@ visualise_agreement <- function(
     # Step 1: observed agreement
     grid.text(expression(bold("Step 1: Observed agreement")),
               x = sx, y = 0.80, gp = gpar(fontsize = 10, col = col_text), just = "left")
-    grid.text(sprintf("Agreed on %d + %d = %d out of %d", tp, tn, tp + tn, n),
+    grid.text(sprintf("Agreed on %d + %d = %d out of %d", tp, tn, tp + tn, n_total),
               x = sx + 0.01, y = 0.765, gp = gpar(fontsize = 9, col = col_muted), just = "left")
     grid.text(bquote(p[o] == .(sprintf("%.3f", p_o))),
               x = sx + 0.01, y = 0.735, gp = gpar(fontsize = 10, col = col_agree), just = "left")
@@ -686,13 +686,13 @@ visualise_agreement <- function(
     # Step 2: marginal proportions
     grid.text(expression(bold("Step 2: Marginal proportions")),
               x = sx, y = 0.68, gp = gpar(fontsize = 10, col = col_text), just = "left")
-    grid.text(sprintf("LLM 'yes' rate:    %d/%d = %.3f", tp + fp, n, p1_yes),
+    grid.text(sprintf("LLM 'yes' rate:    %d/%d = %.3f", tp + fp, n_total, p1_yes),
               x = sx + 0.01, y = 0.65, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
-    grid.text(sprintf("Human 'yes' rate:  %d/%d = %.3f", tp + fn, n, p2_yes),
+    grid.text(sprintf("Human 'yes' rate:  %d/%d = %.3f", tp + fn, n_total, p2_yes),
               x = sx + 0.01, y = 0.625, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
-    grid.text(sprintf("LLM 'no' rate:     %d/%d = %.3f", fn + tn, n, p1_no),
+    grid.text(sprintf("LLM 'no' rate:     %d/%d = %.3f", fn + tn, n_total, p1_no),
               x = sx + 0.01, y = 0.60, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
-    grid.text(sprintf("Human 'no' rate:   %d/%d = %.3f", fp + tn, n, p2_no),
+    grid.text(sprintf("Human 'no' rate:   %d/%d = %.3f", fp + tn, n_total, p2_no),
               x = sx + 0.01, y = 0.575, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
 
     # Step 3: expected agreement
