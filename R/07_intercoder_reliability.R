@@ -249,7 +249,7 @@ compute_kappa <- function(
       k2 <- kappa2(data.frame(both_sec$manual_type, both_sec$llm_type))
       cat(sprintf("Cohen's Kappa:  %.3f\n", k2$value))
       cat(sprintf("p-value:        %.4f\n", k2$p.value))
-      agree2 <- sum(both_sec$manual_type == both_sec$llm_type) / nrow(both_sec)
+      agree2 <- sum(both_sec$manual_type == both_sec$llm_type, na.rm = TRUE) / nrow(both_sec)
       cat(sprintf("Raw agreement:  %.1f%%\n\n", agree2 * 100))
     } else {
       cat("Only one category present — Kappa undefined (perfect agreement trivially).\n\n")
@@ -273,7 +273,7 @@ compute_kappa <- function(
     if (length(unique(c(both_sec$manual_ro, both_sec$llm_ro))) > 1) {
       k3 <- kappa2(data.frame(both_sec$manual_ro, both_sec$llm_ro))
       cat(sprintf("Cohen's Kappa:  %.3f\n", k3$value))
-      agree3 <- sum(both_sec$manual_ro == both_sec$llm_ro) / nrow(both_sec)
+      agree3 <- sum(both_sec$manual_ro == both_sec$llm_ro, na.rm = TRUE) / nrow(both_sec)
       cat(sprintf("Raw agreement:  %.1f%%\n\n", agree3 * 100))
     }
   }
@@ -293,7 +293,7 @@ compute_kappa <- function(
     if (length(unique(c(both_sec$manual_ta, both_sec$llm_ta))) > 1) {
       k4 <- kappa2(data.frame(both_sec$manual_ta, both_sec$llm_ta))
       cat(sprintf("Cohen's Kappa:  %.3f\n", k4$value))
-      agree4 <- sum(both_sec$manual_ta == both_sec$llm_ta) / nrow(both_sec)
+      agree4 <- sum(both_sec$manual_ta == both_sec$llm_ta, na.rm = TRUE) / nrow(both_sec)
       cat(sprintf("Raw agreement:  %.1f%%\n\n", agree4 * 100))
     }
   }
@@ -313,7 +313,7 @@ compute_kappa <- function(
     if (length(unique(c(both_sec$manual_em, both_sec$llm_em))) > 1) {
       k5 <- kappa2(data.frame(both_sec$manual_em, both_sec$llm_em))
       cat(sprintf("Cohen's Kappa:  %.3f\n", k5$value))
-      agree5 <- sum(both_sec$manual_em == both_sec$llm_em) / nrow(both_sec)
+      agree5 <- sum(both_sec$manual_em == both_sec$llm_em, na.rm = TRUE) / nrow(both_sec)
       cat(sprintf("Raw agreement:  %.1f%%\n\n", agree5 * 100))
     }
   }
