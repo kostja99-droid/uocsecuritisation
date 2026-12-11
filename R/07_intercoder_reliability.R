@@ -577,6 +577,185 @@ visualise_agreement <- function(
          width = 8, height = 4.5, dpi = 300, bg = "white")
   cat("Saved figK4_agreement_by_source.png\n")
 
+  # ── Fig K5: Annotated Kappa walkthrough ───────────────────
+  #
+  # Shows the confusion matrix with marginal proportions,
+  # p_e computation, and the final Kappa arithmetic — all on
+  # one figure. Designed for a non-technical academic audience.
+
+  n <- nrow(merged)
+  tp <- sum(merged$manual_sec & merged$llm_sec)
+  tn <- sum(!merged$manual_sec & !merged$llm_sec)
+  fp <- sum(!merged$manual_sec & merged$llm_sec)
+  fn <- sum(merged$manual_sec & !merged$llm_sec)
+
+  p_o <- (tp + tn) / n
+  p1_yes <- (tp + fp) / n   # LLM rate of "securitising"
+  p2_yes <- (tp + fn) / n   # Human rate of "securitising"
+  p1_no  <- (tn + fn) / n
+  p2_no  <- (tn + fp) / n
+  p_e    <- (p1_yes * p2_yes) + (p1_no * p2_no)
+  kappa_val <- (p_o - p_e) / (1 - p_e)
+
+  # Build the annotated figure with grid graphics
+  if (!requireNamespace("grid", quietly = TRUE)) library(grid)
+  library(grid)
+
+  draw_kappa_walkthrough <- function() {
+    grid.newpage()
+
+    # Colour palette
+    col_agree  <- "#2d5a7b"
+    col_disagree <- "#c4d8e2"
+    col_accent <- "#D4803A"
+    col_bg     <- "#f8f8f8"
+    col_text   <- "#1a1a1a"
+    col_muted  <- "#666666"
+    col_highlight <- "#2d7d3a"
+
+    # Title
+    grid.text("Cohen's Kappa: Step-by-Step Calculation",
+              x = 0.5, y = 0.96, gp = gpar(fontsize = 15, fontface = "bold", col = col_text))
+    grid.text(sprintf("Inter-coder reliability for is_securitising (n = %d)", n),
+              x = 0.5, y = 0.925, gp = gpar(fontsize = 10, col = col_muted))
+
+    # ── Confusion matrix (left side) ──
+
+    # Header labels
+    grid.text("LLM Coding", x = 0.26, y = 0.86,
+              gp = gpar(fontsize = 10, fontface = "bold", col = col_text))
+    grid.text("Securitising", x = 0.19, y = 0.82,
+              gp = gpar(fontsize = 9, col = col_muted))
+    grid.text("Not sec.", x = 0.33, y = 0.82,
+              gp = gpar(fontsize = 9, col = col_muted))
+    grid.text("Human\ntotals", x = 0.44, y = 0.82,
+              gp = gpar(fontsize = 8, col = col_accent, fontface = "bold"))
+
+    # Row labels
+    grid.text("Human\nCoding", x = 0.05, y = 0.70,
+              gp = gpar(fontsize = 10, fontface = "bold", col = col_text), rot = 0)
+    grid.text("Securitising", x = 0.095, y = 0.74,
+              gp = gpar(fontsize = 9, col = col_muted))
+    grid.text("Not sec.", x = 0.095, y = 0.62,
+              gp = gpar(fontsize = 9, col = col_muted))
+
+    # Matrix cells
+    cx <- c(0.19, 0.33); cy <- c(0.74, 0.62)
+    cw <- 0.11; ch <- 0.09
+    vals <- matrix(c(tp, fn, fp, tn), nrow = 2, byrow = TRUE)
+    for (i in 1:2) for (j in 1:2) {
+      is_diag <- i == j
+      grid.rect(x = cx[j], y = cy[i], width = cw, height = ch,
+                gp = gpar(fill = if (is_diag) col_agree else col_disagree,
+                          col = "white", lwd = 2))
+      grid.text(vals[i, j], x = cx[j], y = cy[i],
+                gp = gpar(fontsize = 14, fontface = "bold",
+                          col = if (is_diag) "white" else col_text))
+    }
+
+    # Marginal totals — Human (row sums)
+    grid.text(sprintf("%d", tp + fn), x = 0.44, y = 0.74,
+              gp = gpar(fontsize = 11, fontface = "bold", col = col_accent))
+    grid.text(sprintf("%d", fp + tn), x = 0.44, y = 0.62,
+              gp = gpar(fontsize = 11, fontface = "bold", col = col_accent))
+
+    # Marginal totals — LLM (column sums)
+    grid.text("LLM totals", x = 0.095, y = 0.52,
+              gp = gpar(fontsize = 8, col = col_accent, fontface = "bold"))
+    grid.text(sprintf("%d", tp + fp), x = 0.19, y = 0.52,
+              gp = gpar(fontsize = 11, fontface = "bold", col = col_accent))
+    grid.text(sprintf("%d", fn + tn), x = 0.33, y = 0.52,
+              gp = gpar(fontsize = 11, fontface = "bold", col = col_accent))
+    grid.text(sprintf("%d", n), x = 0.44, y = 0.52,
+              gp = gpar(fontsize = 11, fontface = "bold", col = col_text))
+
+    # ── Step-by-step arithmetic (right side) ──
+
+    sx <- 0.62
+    grid.text("Step-by-step:", x = sx, y = 0.86,
+              gp = gpar(fontsize = 11, fontface = "bold", col = col_text), just = "left")
+
+    # Step 1: observed agreement
+    grid.text(expression(bold("Step 1: Observed agreement")),
+              x = sx, y = 0.80, gp = gpar(fontsize = 10, col = col_text), just = "left")
+    grid.text(sprintf("Agreed on %d + %d = %d out of %d", tp, tn, tp + tn, n),
+              x = sx + 0.01, y = 0.765, gp = gpar(fontsize = 9, col = col_muted), just = "left")
+    grid.text(bquote(p[o] == .(sprintf("%.3f", p_o))),
+              x = sx + 0.01, y = 0.735, gp = gpar(fontsize = 10, col = col_agree), just = "left")
+
+    # Step 2: marginal proportions
+    grid.text(expression(bold("Step 2: Marginal proportions")),
+              x = sx, y = 0.68, gp = gpar(fontsize = 10, col = col_text), just = "left")
+    grid.text(sprintf("LLM 'yes' rate:    %d/%d = %.3f", tp + fp, n, p1_yes),
+              x = sx + 0.01, y = 0.65, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
+    grid.text(sprintf("Human 'yes' rate:  %d/%d = %.3f", tp + fn, n, p2_yes),
+              x = sx + 0.01, y = 0.625, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
+    grid.text(sprintf("LLM 'no' rate:     %d/%d = %.3f", fn + tn, n, p1_no),
+              x = sx + 0.01, y = 0.60, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
+    grid.text(sprintf("Human 'no' rate:   %d/%d = %.3f", fp + tn, n, p2_no),
+              x = sx + 0.01, y = 0.575, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
+
+    # Step 3: expected agreement
+    grid.text(expression(bold("Step 3: Expected agreement (by chance)")),
+              x = sx, y = 0.52, gp = gpar(fontsize = 10, col = col_text), just = "left")
+    grid.text(sprintf("(%.3f x %.3f) + (%.3f x %.3f)", p1_yes, p2_yes, p1_no, p2_no),
+              x = sx + 0.01, y = 0.495, gp = gpar(fontsize = 9, fontfamily = "mono", col = col_muted), just = "left")
+    grid.text(bquote(p[e] == .(sprintf("%.3f", p_e))),
+              x = sx + 0.01, y = 0.465, gp = gpar(fontsize = 10, col = col_accent), just = "left")
+
+    # Step 4: Kappa
+    grid.text(expression(bold("Step 4: Cohen's Kappa")),
+              x = sx, y = 0.41, gp = gpar(fontsize = 10, col = col_text), just = "left")
+    grid.text(bquote(kappa == frac(p[o] - p[e], 1 - p[e]) ==
+                       frac(.(sprintf("%.3f", p_o)) - .(sprintf("%.3f", p_e)),
+                            1 - .(sprintf("%.3f", p_e))) ==
+                       bold(.(sprintf("%.3f", kappa_val)))),
+              x = sx + 0.15, y = 0.34, gp = gpar(fontsize = 12, col = col_text))
+
+    # Interpretation box
+    interp_text <- case_when(
+      kappa_val >= 0.81 ~ "Almost perfect agreement",
+      kappa_val >= 0.61 ~ "Substantial agreement",
+      kappa_val >= 0.41 ~ "Moderate agreement",
+      kappa_val >= 0.21 ~ "Fair agreement",
+      TRUE ~ "Poor agreement"
+    )
+
+    box_col <- case_when(
+      kappa_val >= 0.81 ~ "#2d7d3a",
+      kappa_val >= 0.61 ~ "#4A9E6D",
+      kappa_val >= 0.41 ~ "#D4803A",
+      kappa_val >= 0.21 ~ "#D4553A",
+      TRUE ~ "#8B2252"
+    )
+
+    grid.roundrect(x = 0.5, y = 0.16, width = 0.75, height = 0.14, r = unit(5, "pt"),
+                   gp = gpar(fill = box_col, col = NA, alpha = 0.12))
+    grid.text(sprintf("κ = %.3f — %s (Landis & Koch, 1977)", kappa_val, interp_text),
+              x = 0.5, y = 0.175, gp = gpar(fontsize = 12, fontface = "bold", col = box_col))
+    grid.text(sprintf("Without chance correction, raw agreement = %.1f%%; chance baseline = %.1f%%",
+                      p_o * 100, p_e * 100),
+              x = 0.5, y = 0.14, gp = gpar(fontsize = 9, col = col_muted))
+
+    # Legend at bottom
+    grid.rect(x = 0.19, y = 0.05, width = 0.03, height = 0.02,
+              gp = gpar(fill = col_agree, col = NA))
+    grid.text("Agreement cells", x = 0.22, y = 0.05,
+              gp = gpar(fontsize = 8, col = col_muted), just = "left")
+    grid.rect(x = 0.37, y = 0.05, width = 0.03, height = 0.02,
+              gp = gpar(fill = col_disagree, col = NA))
+    grid.text("Disagreement cells", x = 0.40, y = 0.05,
+              gp = gpar(fontsize = 8, col = col_muted), just = "left")
+    grid.text(expression("Orange values" %->% "marginal proportions used for" ~ p[e]),
+              x = 0.57, y = 0.05, gp = gpar(fontsize = 8, col = col_accent), just = "left")
+  }
+
+  png(file.path(output_dir, "figK5_kappa_walkthrough.png"),
+      width = 10, height = 7.5, units = "in", res = 300, bg = "white")
+  draw_kappa_walkthrough()
+  dev.off()
+  cat("Saved figK5_kappa_walkthrough.png\n")
+
   cat(sprintf("\nAll ICR figures saved to %s/\n", output_dir))
 
   invisible(kappa_results)
