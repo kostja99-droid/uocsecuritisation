@@ -93,6 +93,7 @@ draw_validation_sample <- function(
       source_label,
       doc_date,
       doc_title,
+      doc_url,
       passage,
       # Blank columns for manual coding
     ) %>%
