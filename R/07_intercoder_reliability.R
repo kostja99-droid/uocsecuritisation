@@ -162,9 +162,10 @@ compute_kappa <- function(
 
   cat(sprintf("Matched %d passages for comparison\n", nrow(merged)))
 
-  # Normalise boolean columns
-  merged$manual_sec <- tolower(trimws(merged$manual_is_securitising)) == "true"
-  merged$llm_sec    <- tolower(trimws(merged$llm_is_securitising)) == "true"
+  # Normalise boolean columns — accept TRUE/true/yes/1
+  parse_bool <- function(x) tolower(trimws(x)) %in% c("true", "yes", "1", "y")
+  merged$manual_sec <- parse_bool(merged$manual_is_securitising)
+  merged$llm_sec    <- parse_bool(merged$llm_is_securitising)
 
   # ── Open report file ──
   sink(report_path, split = TRUE)
@@ -194,7 +195,7 @@ compute_kappa <- function(
   cat(sprintf("p-value:        %.4f\n", k1$p.value))
 
   # Raw agreement
-  agree <- sum(merged$manual_sec == merged$llm_sec) / nrow(merged)
+  agree <- sum(merged$manual_sec == merged$llm_sec, na.rm = TRUE) / nrow(merged)
   cat(sprintf("Raw agreement:  %.1f%%\n", agree * 100))
 
   # Interpretation
