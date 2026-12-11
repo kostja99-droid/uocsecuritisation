@@ -706,11 +706,11 @@ visualise_agreement <- function(
     # Step 4: Kappa
     grid.text(expression(bold("Step 4: Cohen's Kappa")),
               x = sx, y = 0.41, gp = gpar(fontsize = 10, col = col_text), just = "left")
-    grid.text(bquote(kappa == frac(p[o] - p[e], 1 - p[e]) ==
-                       frac(.(sprintf("%.3f", p_o)) - .(sprintf("%.3f", p_e)),
-                            1 - .(sprintf("%.3f", p_e))) ==
-                       bold(.(sprintf("%.3f", kappa_val)))),
-              x = sx + 0.15, y = 0.34, gp = gpar(fontsize = 12, col = col_text))
+    grid.text(bquote(kappa == frac(p[o] - p[e], 1 - p[e])),
+              x = sx + 0.01, y = 0.365, gp = gpar(fontsize = 11, col = col_text), just = "left")
+    grid.text(sprintf("= (%.3f - %.3f) / (1 - %.3f) = %.3f",
+                      p_o, p_e, p_e, kappa_val),
+              x = sx + 0.01, y = 0.33, gp = gpar(fontsize = 10, fontfamily = "mono", col = col_text), just = "left")
 
     # Interpretation box
     interp_text <- case_when(
