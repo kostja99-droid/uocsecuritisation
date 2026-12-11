@@ -162,6 +162,20 @@ compute_kappa <- function(
 
   cat(sprintf("Matched %d passages for comparison\n", nrow(merged)))
 
+  # Exclude passages where manual coding is NA (source text unavailable)
+  manual_na <- is.na(merged$manual_is_securitising) |
+               trimws(merged$manual_is_securitising) == "" |
+               tolower(trimws(merged$manual_is_securitising)) == "na"
+  n_excluded <- sum(manual_na)
+  n_total_sample <- nrow(merged)
+
+  if (n_excluded > 0) {
+    cat(sprintf("Excluded %d passages (source text unavailable for manual validation)\n",
+                n_excluded))
+    merged <- merged[!manual_na, ]
+    cat(sprintf("Remaining for analysis: %d passages\n", nrow(merged)))
+  }
+
   # Normalise boolean columns — accept TRUE/true/yes/1
   parse_bool <- function(x) tolower(trimws(x)) %in% c("true", "yes", "1", "y")
   merged$manual_sec <- parse_bool(merged$manual_is_securitising)
@@ -173,7 +187,11 @@ compute_kappa <- function(
   cat(strrep("=", 60), "\n")
   cat("INTER-CODER RELIABILITY REPORT\n")
   cat(sprintf("Date: %s\n", Sys.Date()))
-  cat(sprintf("Sample size: %d passages\n", nrow(merged)))
+  cat(sprintf("Sample drawn: %d passages\n", n_total_sample))
+  if (n_excluded > 0) {
+    cat(sprintf("Excluded (source unavailable): %d passages\n", n_excluded))
+  }
+  cat(sprintf("Analysed: %d passages\n", nrow(merged)))
   cat(strrep("=", 60), "\n\n")
 
   # ── 1. Binary: is_securitising ──
