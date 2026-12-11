@@ -287,6 +287,26 @@ compute_kappa <- function(
     }
   }
 
+  # ── 5. Extraordinary measure ──
+  if (nrow(both_sec) >= 5) {
+    cat(strrep("-", 60), "\n")
+    cat("5. EXTRAORDINARY_MEASURE (among agreed securitising passages)\n")
+    cat(strrep("-", 60), "\n\n")
+
+    both_sec$manual_em <- tolower(trimws(both_sec$manual_extraordinary_measure))
+    both_sec$llm_em    <- tolower(trimws(both_sec$llm_extraordinary_measure))
+
+    print(table(Human = both_sec$manual_em, LLM = both_sec$llm_em))
+    cat("\n")
+
+    if (length(unique(c(both_sec$manual_em, both_sec$llm_em))) > 1) {
+      k5 <- kappa2(data.frame(both_sec$manual_em, both_sec$llm_em))
+      cat(sprintf("Cohen's Kappa:  %.3f\n", k5$value))
+      agree5 <- sum(both_sec$manual_em == both_sec$llm_em) / nrow(both_sec)
+      cat(sprintf("Raw agreement:  %.1f%%\n\n", agree5 * 100))
+    }
+  }
+
   # ── Summary table ──
   cat(strrep("=", 60), "\n")
   cat("SUMMARY\n")
@@ -315,6 +335,12 @@ compute_kappa <- function(
       cat(sprintf("%-30s  %-10.3f  %-10.1f  %s\n",
                   "threat_actor", k4$value, agree4 * 100, interp4))
     }
+    if (exists("k5") && !is.null(k5)) {
+      interp5 <- case_when(k5$value >= 0.81 ~ "almost perfect", k5$value >= 0.61 ~ "substantial",
+                           k5$value >= 0.41 ~ "moderate", k5$value >= 0.21 ~ "fair", TRUE ~ "poor")
+      cat(sprintf("%-30s  %-10.3f  %-10.1f  %s\n",
+                  "extraordinary_measure", k5$value, agree5 * 100, interp5))
+    }
   }
 
   cat("\n")
@@ -331,4 +357,227 @@ compute_kappa <- function(
     agreement = agree,
     n_disagreements = nrow(disagree)
   ))
+}
+
+
+# ── Step 3: Visualise agreement ─────────────────────────
+
+visualise_agreement <- function(
+    coded_path = file.path("output", "validation_coded.csv"),
+    key_path   = file.path("output", "validation_llm_key.csv"),
+    output_dir = file.path("output", "figures")
+) {
+  library(ggplot2)
+
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+  manual <- read.csv(coded_path, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+  llm    <- read.csv(key_path,   stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+  merged <- inner_join(manual, llm, by = "sample_id", suffix = c("", ".llm"))
+
+  merged$manual_sec <- tolower(trimws(merged$manual_is_securitising)) == "true"
+  merged$llm_sec    <- tolower(trimws(merged$llm_is_securitising)) == "true"
+
+  theme_thesis <- function() {
+    theme_minimal(base_size = 12, base_family = "sans") +
+      theme(
+        plot.title = element_text(face = "bold", size = 13, margin = margin(b = 8)),
+        plot.subtitle = element_text(color = "grey40", size = 10, margin = margin(b = 12)),
+        panel.grid.minor = element_blank(),
+        axis.title = element_text(size = 10),
+        legend.position = "bottom",
+        legend.title = element_blank(),
+        plot.margin = margin(15, 15, 15, 15)
+      )
+  }
+
+  interpret_kappa <- function(k) {
+    case_when(
+      k >= 0.81 ~ "almost perfect",
+      k >= 0.61 ~ "substantial",
+      k >= 0.41 ~ "moderate",
+      k >= 0.21 ~ "fair",
+      TRUE       ~ "poor"
+    )
+  }
+
+  # ── Fig K1: Kappa summary bar chart ───────────────────
+
+  both_sec <- merged %>% filter(manual_sec & llm_sec)
+
+  kappa_results <- data.frame(
+    variable = character(), kappa = numeric(), agreement = numeric(),
+    stringsAsFactors = FALSE
+  )
+
+  # Binary
+  k1 <- kappa2(data.frame(merged$manual_sec, merged$llm_sec))
+  a1 <- sum(merged$manual_sec == merged$llm_sec) / nrow(merged)
+  kappa_results <- rbind(kappa_results, data.frame(
+    variable = "is_securitising", kappa = k1$value, agreement = a1))
+
+  if (nrow(both_sec) >= 5) {
+    both_sec$m_type <- tolower(trimws(both_sec$manual_securitisation_type))
+    both_sec$l_type <- tolower(trimws(both_sec$llm_securitisation_type))
+    both_sec$m_ro   <- tolower(trimws(both_sec$manual_referent_object))
+    both_sec$l_ro   <- tolower(trimws(both_sec$llm_referent_object))
+    both_sec$m_ta   <- tolower(trimws(both_sec$manual_threat_actor))
+    both_sec$l_ta   <- tolower(trimws(both_sec$llm_threat_actor))
+    both_sec$m_em   <- tolower(trimws(both_sec$manual_extraordinary_measure))
+    both_sec$l_em   <- tolower(trimws(both_sec$llm_extraordinary_measure))
+
+    vars <- list(
+      list("securitisation_type", "m_type", "l_type"),
+      list("referent_object",     "m_ro",   "l_ro"),
+      list("threat_actor",        "m_ta",   "l_ta"),
+      list("extraordinary_measure","m_em",  "l_em")
+    )
+
+    for (v in vars) {
+      m_col <- both_sec[[v[[2]]]]
+      l_col <- both_sec[[v[[3]]]]
+      if (length(unique(c(m_col, l_col))) > 1) {
+        kv <- kappa2(data.frame(m_col, l_col))
+        av <- sum(m_col == l_col) / length(m_col)
+        kappa_results <- rbind(kappa_results, data.frame(
+          variable = v[[1]], kappa = kv$value, agreement = av))
+      }
+    }
+  }
+
+  kappa_results$variable <- factor(kappa_results$variable,
+    levels = rev(kappa_results$variable))
+  kappa_results$interp <- interpret_kappa(kappa_results$kappa)
+
+  # Colour by interpretation
+  interp_colors <- c(
+    "almost perfect" = "#2d7d3a",
+    "substantial"    = "#4A9E6D",
+    "moderate"       = "#D4803A",
+    "fair"           = "#D4553A",
+    "poor"           = "#8B2252"
+  )
+
+  pK1 <- ggplot(kappa_results, aes(x = variable, y = kappa, fill = interp)) +
+    geom_col(width = 0.6) +
+    geom_text(aes(label = sprintf("κ = %.2f\n(%s)", kappa, interp)),
+              hjust = -0.05, size = 3.2) +
+    geom_hline(yintercept = c(0.61, 0.81), linetype = "dashed",
+               color = c("grey60", "grey40"), linewidth = 0.4) +
+    annotate("text", x = 0.5, y = 0.62, label = "substantial", size = 2.5,
+             color = "grey50", hjust = 0, vjust = -0.5) +
+    annotate("text", x = 0.5, y = 0.82, label = "almost perfect", size = 2.5,
+             color = "grey40", hjust = 0, vjust = -0.5) +
+    scale_fill_manual(values = interp_colors, guide = "none") +
+    scale_y_continuous(limits = c(0, 1.1), expand = expansion(mult = c(0, 0.05))) +
+    coord_flip() +
+    labs(
+      title = "Inter-Coder Reliability: Cohen's Kappa",
+      subtitle = sprintf("LLM vs human coder (n = %d passages, %d agreed securitising)",
+                         nrow(merged), nrow(both_sec)),
+      x = NULL, y = "Cohen's κ"
+    ) +
+    theme_thesis() +
+    theme(panel.grid.major.y = element_blank())
+
+  ggsave(file.path(output_dir, "figK1_kappa_summary.png"), pK1,
+         width = 9, height = 5, dpi = 300, bg = "white")
+  cat("Saved figK1_kappa_summary.png\n")
+
+  # ── Fig K2: Confusion matrix heatmap for is_securitising ──
+
+  conf_data <- as.data.frame(table(
+    Human = ifelse(merged$manual_sec, "Securitising", "Not securitising"),
+    LLM   = ifelse(merged$llm_sec,   "Securitising", "Not securitising")
+  ))
+  conf_data$is_agree <- conf_data$Human == conf_data$LLM
+
+  pK2 <- ggplot(conf_data, aes(x = LLM, y = Human, fill = Freq)) +
+    geom_tile(color = "white", linewidth = 2) +
+    geom_text(aes(label = Freq), size = 7, fontface = "bold", color = "white") +
+    scale_fill_gradient(low = "#c4d8e2", high = "#2d5a7b", guide = "none") +
+    labs(
+      title = "Confusion Matrix: Is Securitising?",
+      subtitle = sprintf("Raw agreement: %.0f%%", a1 * 100),
+      x = "LLM Coding", y = "Human Coding"
+    ) +
+    theme_thesis() +
+    theme(
+      panel.grid = element_blank(),
+      axis.text = element_text(size = 11)
+    )
+
+  ggsave(file.path(output_dir, "figK2_confusion_matrix.png"), pK2,
+         width = 6, height = 5, dpi = 300, bg = "white")
+  cat("Saved figK2_confusion_matrix.png\n")
+
+  # ── Fig K3: Per-variable agreement dot chart ──────────────
+
+  if (nrow(kappa_results) > 1) {
+    agree_long <- kappa_results %>%
+      mutate(variable = factor(variable, levels = rev(levels(variable)))) %>%
+      tidyr::pivot_longer(cols = c(kappa, agreement),
+                          names_to = "metric", values_to = "value") %>%
+      mutate(metric = factor(metric,
+        levels = c("agreement", "kappa"),
+        labels = c("Raw Agreement", "Cohen's κ")))
+
+    pK3 <- ggplot(agree_long, aes(x = value, y = variable, color = metric, shape = metric)) +
+      geom_point(size = 4) +
+      geom_line(aes(group = variable), color = "grey70", linewidth = 0.3) +
+      scale_color_manual(values = c("Raw Agreement" = "#D4803A", "Cohen's κ" = "#2d5a7b")) +
+      scale_shape_manual(values = c("Raw Agreement" = 17, "Cohen's κ" = 16)) +
+      scale_x_continuous(limits = c(0, 1), labels = scales::percent) +
+      labs(
+        title = "Agreement vs Chance-Corrected Agreement",
+        subtitle = "Raw agreement is always higher; Kappa adjusts for chance",
+        x = NULL, y = NULL
+      ) +
+      theme_thesis() +
+      theme(panel.grid.major.y = element_blank())
+
+    ggsave(file.path(output_dir, "figK3_agreement_comparison.png"), pK3,
+           width = 9, height = 5, dpi = 300, bg = "white")
+    cat("Saved figK3_agreement_comparison.png\n")
+  }
+
+  # ── Fig K4: Disagreement breakdown by source ──────────────
+
+  merged$agree_sec <- merged$manual_sec == merged$llm_sec
+  source_agree <- merged %>%
+    group_by(source_label) %>%
+    summarise(
+      n = n(),
+      agree = sum(agree_sec),
+      disagree = n - agree,
+      pct_agree = agree / n,
+      .groups = "drop"
+    ) %>%
+    arrange(desc(pct_agree))
+
+  source_agree$source_label <- factor(source_agree$source_label,
+    levels = rev(source_agree$source_label))
+
+  pK4 <- ggplot(source_agree, aes(x = source_label, y = pct_agree)) +
+    geom_col(fill = "#4A9E6D", width = 0.6, alpha = 0.8) +
+    geom_text(aes(label = sprintf("%d/%d", agree, n)),
+              hjust = -0.1, size = 3.5) +
+    scale_y_continuous(labels = scales::percent, limits = c(0, 1.15),
+                       expand = expansion(mult = c(0, 0))) +
+    coord_flip() +
+    labs(
+      title = "Agreement Rate by Source",
+      subtitle = "Is-securitising agreement between LLM and human coder",
+      x = NULL, y = "Agreement rate"
+    ) +
+    theme_thesis() +
+    theme(panel.grid.major.y = element_blank())
+
+  ggsave(file.path(output_dir, "figK4_agreement_by_source.png"), pK4,
+         width = 8, height = 4.5, dpi = 300, bg = "white")
+  cat("Saved figK4_agreement_by_source.png\n")
+
+  cat(sprintf("\nAll ICR figures saved to %s/\n", output_dir))
+
+  invisible(kappa_results)
 }
