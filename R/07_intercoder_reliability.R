@@ -34,7 +34,7 @@ draw_validation_sample <- function(
     n_per_stratum = 6,
     seed = 42
 ) {
-  coded <- read.csv(coded_path, stringsAsFactors = FALSE)
+  coded <- read.csv(coded_path, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
   cat(sprintf("Loaded %d coded passages\n", nrow(coded)))
 
   # Assign source labels for stratification
