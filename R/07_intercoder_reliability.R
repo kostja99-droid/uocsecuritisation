@@ -59,11 +59,12 @@ draw_validation_sample <- function(
   cat("\nStrata sizes:\n")
   print(as.data.frame(strata), row.names = FALSE)
 
-  # Draw stratified sample
+  # Draw stratified sample — shuffle within groups then take up to n_per_stratum
   set.seed(seed)
   sample_df <- coded %>%
     group_by(source_label, sec_label) %>%
-    slice_sample(n = min(n_per_stratum, dplyr::n())) %>%
+    slice(sample(dplyr::row_number())) %>%
+    slice_head(n = n_per_stratum) %>%
     ungroup()
 
   cat(sprintf("\nSampled %d passages (%d per stratum where available)\n",
