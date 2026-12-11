@@ -26,6 +26,14 @@ library(tidyr)
 if (!requireNamespace("irr", quietly = TRUE)) install.packages("irr")
 library(irr)
 
+# Write CSV with a UTF-8 BOM so Excel opens Cyrillic correctly
+write_csv_bom <- function(df, path) {
+  con <- file(path, open = "wb")
+  writeBin(charToRaw("\xef\xbb\xbf"), con)
+  write.csv(df, con, row.names = FALSE, fileEncoding = "UTF-8")
+  close(con)
+}
+
 # ── Step 1: Draw stratified validation sample ────────────
 
 draw_validation_sample <- function(
@@ -98,7 +106,7 @@ draw_validation_sample <- function(
       manual_notes               = NA_character_
     )
 
-  write.csv(coding_sheet, output_path, row.names = FALSE, fileEncoding = "UTF-8")
+  write_csv_bom(coding_sheet, output_path)
   cat(sprintf("Blind coding sheet saved to: %s\n", output_path))
 
   # Save the LLM codes separately (don't look at this until after coding!)
@@ -116,7 +124,7 @@ draw_validation_sample <- function(
     )
 
   key_path <- file.path("output", "validation_llm_key.csv")
-  write.csv(llm_key, key_path, row.names = FALSE, fileEncoding = "UTF-8")
+  write_csv_bom(llm_key, key_path)
   cat(sprintf("LLM answer key saved to: %s (do not open until manual coding is complete)\n", key_path))
 
   cat(sprintf("\n%s\nNEXT STEPS\n%s\n", strrep("=", 50), strrep("=", 50)))
