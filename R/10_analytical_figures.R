@@ -3,6 +3,7 @@
 #
 # Builds on the coded data to illustrate:
 #   Fig A1: Alluvial — referent object → threat actor → measure
+#   Fig A1b: Alluvial split by period (pre/post invasion)
 #   Fig A2: Securitisation type composition by juncture
 #   Fig A3: Measure escalation across junctures
 #   Fig A4: Threat actor shift (bump/slope chart)
@@ -46,8 +47,6 @@ assign_juncture <- function(year, doc_content_type) {
     year %in% c(2022, 2023)  ~ "J2: Invasion\n(2022–23)",
     year == 2024             ~ "J3: Ban Law\n(2024)",
     year == 2025             ~ "J4: Enforcement\n(2025)",
-    is.na(year) & doc_content_type == "sbu_press_release"
-                             ~ "SBU\n(undated, 2022–25)",
     TRUE                     ~ NA_character_
   )
 }
@@ -57,8 +56,7 @@ JUNCTURE_ORDER <- c(
   "Interlude\n(2020–21)",
   "J2: Invasion\n(2022–23)",
   "J3: Ban Law\n(2024)",
-  "J4: Enforcement\n(2025)",
-  "SBU\n(undated, 2022–25)"
+  "J4: Enforcement\n(2025)"
 )
 
 # ── Colour palettes ──────────────────────────────────────
@@ -100,8 +98,7 @@ REFOBJ_COLORS <- c(
 
 generate_analytical_figures <- function(
     output_dir = file.path("output", "figures"),
-    year_min = 2018,
-    include_sbu_undated = TRUE
+    year_min = 2018
 ) {
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -129,10 +126,6 @@ generate_analytical_figures <- function(
   # Drop rows that don't fall into any juncture
   sec <- sec %>% filter(!is.na(juncture))
 
-  if (!include_sbu_undated) {
-    sec <- sec %>% filter(juncture != "SBU\n(undated, 2022–25)")
-  }
-
   sec$juncture <- factor(sec$juncture, levels = JUNCTURE_ORDER)
 
   cat(sprintf("Loaded %d securitising rows (%d with juncture assignment)\n",
@@ -148,31 +141,53 @@ generate_analytical_figures <- function(
   }
   library(ggalluvial)
 
-  alluvial_data <- sec %>%
-    count(referent_object, threat_actor, extraordinary_measure) %>%
-    rename(freq = n) %>%
-    # Clean labels for display
+  # Collapse rare categories for legibility
+  sec_alluvial <- sec %>%
     mutate(
-      referent_object = factor(referent_object,
-        levels = c("state", "nation", "identity", "other", "faith")),
-      threat_actor = factor(threat_actor,
-        levels = c("UOC-MP", "Russia", "other", "internal", "none")),
-      extraordinary_measure = factor(extraordinary_measure,
-        levels = c("criminal_enforcement", "ban", "sanction",
-                   "legislative_action", "autocephaly_initiative",
-                   "citizenship_revocation", "dissolution", "none"))
+      ref_clean = case_when(
+        referent_object %in% c("state", "nation", "identity") ~ referent_object,
+        TRUE ~ "other"
+      ),
+      ta_clean = case_when(
+        threat_actor %in% c("UOC-MP", "Russia") ~ threat_actor,
+        TRUE ~ "other"
+      ),
+      meas_clean = case_when(
+        extraordinary_measure %in% c("criminal_enforcement", "ban", "sanction",
+                                      "legislative_action", "autocephaly_initiative",
+                                      "none") ~ extraordinary_measure,
+        TRUE ~ "other"
+      )
     )
 
+  alluvial_data <- sec_alluvial %>%
+    count(ref_clean, ta_clean, meas_clean) %>%
+    rename(freq = n) %>%
+    mutate(
+      ref_clean = factor(ref_clean,
+        levels = c("state", "nation", "identity", "other")),
+      ta_clean = factor(ta_clean,
+        levels = c("UOC-MP", "Russia", "other")),
+      meas_clean = factor(meas_clean,
+        levels = c("criminal_enforcement", "ban", "sanction",
+                   "legislative_action", "autocephaly_initiative",
+                   "none", "other"))
+    )
+
+  ALLUVIAL_TA_COLORS <- c(
+    "UOC-MP" = "#8B2252", "Russia" = "#2d5a7b", "other" = "#AAAAAA"
+  )
+
   pA1 <- ggplot(alluvial_data,
-    aes(axis1 = referent_object, axis2 = threat_actor,
-        axis3 = extraordinary_measure, y = freq)) +
-    geom_alluvium(aes(fill = threat_actor), width = 1/5, alpha = 0.65,
+    aes(axis1 = ref_clean, axis2 = ta_clean,
+        axis3 = meas_clean, y = freq)) +
+    geom_alluvium(aes(fill = ta_clean), width = 1/5, alpha = 0.65,
                   curve_type = "sigmoid") +
     geom_stratum(width = 1/5, fill = "grey95", color = "grey50", linewidth = 0.3) +
-    geom_text(stat = "stratum", aes(label = after_stat(stratum)), size = 3) +
+    geom_text(stat = "stratum", aes(label = after_stat(stratum)), size = 3.2) +
     scale_x_discrete(limits = c("Referent Object", "Threat Actor", "Measure"),
                      expand = c(0.15, 0.05)) +
-    scale_fill_manual(values = THREAT_COLORS) +
+    scale_fill_manual(values = ALLUVIAL_TA_COLORS) +
     labs(
       title = "Securitisation Pathways",
       subtitle = paste0("Referent object → threat actor → extraordinary measure",
@@ -190,13 +205,69 @@ generate_analytical_figures <- function(
          width = 10, height = 7, dpi = 300, bg = "white")
   cat("  Saved figA1_alluvial.png\n")
 
+  # ── Fig A1b: Alluvial split by period (pre/post invasion) ──
+
+  cat("Generating Fig A1b: Alluvial by period...\n")
+
+  sec_alluvial <- sec_alluvial %>%
+    mutate(
+      period = case_when(
+        year_parsed <= 2021 ~ "Pre-invasion (2018–21)",
+        year_parsed >= 2022 ~ "Post-invasion (2022–25)",
+        TRUE ~ NA_character_
+      )
+    ) %>%
+    filter(!is.na(period))
+
+  alluvial_period <- sec_alluvial %>%
+    count(period, ref_clean, ta_clean, meas_clean) %>%
+    rename(freq = n) %>%
+    mutate(
+      period = factor(period, levels = c(
+        "Pre-invasion (2018–21)", "Post-invasion (2022–25)")),
+      ref_clean = factor(ref_clean,
+        levels = c("state", "nation", "identity", "other")),
+      ta_clean = factor(ta_clean,
+        levels = c("UOC-MP", "Russia", "other")),
+      meas_clean = factor(meas_clean,
+        levels = c("criminal_enforcement", "ban", "sanction",
+                   "legislative_action", "autocephaly_initiative",
+                   "none", "other"))
+    )
+
+  pA1b <- ggplot(alluvial_period,
+    aes(axis1 = ref_clean, axis2 = ta_clean,
+        axis3 = meas_clean, y = freq)) +
+    geom_alluvium(aes(fill = ta_clean), width = 1/5, alpha = 0.65,
+                  curve_type = "sigmoid") +
+    geom_stratum(width = 1/5, fill = "grey95", color = "grey50", linewidth = 0.3) +
+    geom_text(stat = "stratum", aes(label = after_stat(stratum)), size = 2.8) +
+    scale_x_discrete(limits = c("Referent Object", "Threat Actor", "Measure"),
+                     expand = c(0.15, 0.05)) +
+    scale_fill_manual(values = ALLUVIAL_TA_COLORS) +
+    facet_wrap(~ period, scales = "free_y") +
+    labs(
+      title = "Securitisation Pathways by Period",
+      subtitle = "Referent object → threat actor → extraordinary measure",
+      y = "Claims"
+    ) +
+    theme_thesis() +
+    theme(
+      axis.text.y = element_blank(),
+      panel.grid.major.y = element_blank(),
+      axis.title.y = element_blank(),
+      strip.text = element_text(face = "bold", size = 11)
+    )
+
+  ggsave(file.path(output_dir, "figA1b_alluvial_period.png"), pA1b,
+         width = 14, height = 7, dpi = 300, bg = "white")
+  cat("  Saved figA1b_alluvial_period.png\n")
+
   # ── Fig A2: Securitisation type by juncture ────────────────
 
   cat("Generating Fig A2: Securitisation type by juncture...\n")
 
-  # Exclude SBU undated for this figure (nearly all material, drowns signal)
-  sec_dated <- sec %>%
-    filter(juncture != "SBU\n(undated, 2022–25)")
+  sec_dated <- sec
 
   sectype_data <- sec_dated %>%
     count(juncture, securitisation_type) %>%
@@ -227,7 +298,7 @@ generate_analytical_figures <- function(
     scale_y_continuous(labels = percent, expand = expansion(mult = c(0, 0.08))) +
     labs(
       title = "Securitisation Type Across Junctures",
-      subtitle = "Ontological framing fuses with material framing over time (excludes undated SBU)",
+      subtitle = "Ontological framing fuses with material framing over time",
       x = NULL, y = "Share of securitising claims"
     ) +
     theme_thesis()
@@ -276,7 +347,6 @@ generate_analytical_figures <- function(
 
   cat("Generating Fig A4: Threat actor shift...\n")
 
-  # Exclude SBU undated (would be its own story)
   ta_data <- sec_dated %>%
     count(juncture, threat_actor) %>%
     group_by(juncture) %>%
@@ -300,7 +370,7 @@ generate_analytical_figures <- function(
                        expand = expansion(mult = c(0.02, 0.1))) +
     labs(
       title = "Threat Actor Shift Across Junctures",
-      subtitle = "Russia dominates pre-invasion discourse; UOC-MP overtakes post-2022 (excludes undated SBU)",
+      subtitle = "Russia dominates pre-invasion discourse; UOC-MP overtakes post-2022",
       x = NULL, y = "Share of securitising claims"
     ) +
     theme_thesis()
@@ -349,7 +419,7 @@ generate_analytical_figures <- function(
     scale_y_continuous(labels = percent, expand = expansion(mult = c(0, 0.15))) +
     labs(
       title = "Reverse-Direction Securitisation Over Time",
-      subtitle = "Share of claims where the Ukrainian state is framed as the threat (excludes undated SBU)",
+      subtitle = "Share of claims where the Ukrainian state is framed as the threat",
       x = NULL, y = "Share of claims"
     ) +
     theme_thesis()
@@ -361,8 +431,8 @@ generate_analytical_figures <- function(
   # ── Summary ─────────────────────────────────────────────
 
   cat(sprintf("\nAll analytical figures saved to %s/\n", output_dir))
-  cat("Figures: figA1_alluvial, figA2_sectype_juncture, figA3_measure_escalation,\n")
-  cat("         figA4_threat_shift, figA5_counter_discourse\n")
+  cat("Figures: figA1_alluvial, figA1b_alluvial_period, figA2_sectype_juncture,\n")
+  cat("         figA3_measure_escalation, figA4_threat_shift, figA5_counter_discourse\n")
 
   invisible(NULL)
 }
