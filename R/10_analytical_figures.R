@@ -167,24 +167,49 @@ generate_analytical_figures <- function(
                     "Dissolution")
   REF_LEVELS <- c("State", "Nation", "Identity", "Other", "Faith")
 
+  # Collapse tiny categories (n < 5) into "Other"
   sec_alluvial <- sec %>%
     mutate(
       ta_clean = case_when(
         threat_actor %in% c("UOC-MP", "Russia") ~ threat_actor,
         TRUE ~ "Other"
       ),
-      ref_label = recode(referent_object, !!!label_referent),
-      meas_label = recode(extraordinary_measure, !!!label_measure)
+      ref_clean = case_when(
+        referent_object %in% c("state", "nation", "identity") ~ referent_object,
+        TRUE ~ "other"
+      ),
+      meas_clean = case_when(
+        extraordinary_measure %in% c("criminal_enforcement", "ban", "sanction",
+                                      "legislative_action", "autocephaly_initiative",
+                                      "none") ~ extraordinary_measure,
+        TRUE ~ "other"
+      ),
+      ref_label = recode(ref_clean, !!!label_referent),
+      meas_label = recode(meas_clean, !!!label_measure,
+                          "other" = "Other")
     )
 
   # 3-axis alluvial: referent → threat actor → measure
   alluvial_data <- sec_alluvial %>%
     count(ref_label, ta_clean, meas_label) %>%
-    rename(freq = n) %>%
+    rename(freq = n)
+
+  # Order each axis by magnitude (largest at top = last in factor levels)
+  ref_order <- alluvial_data %>%
+    group_by(ref_label) %>% summarise(tot = sum(freq)) %>%
+    arrange(tot) %>% pull(ref_label)
+  ta_order <- alluvial_data %>%
+    group_by(ta_clean) %>% summarise(tot = sum(freq)) %>%
+    arrange(tot) %>% pull(ta_clean)
+  meas_order <- alluvial_data %>%
+    group_by(meas_label) %>% summarise(tot = sum(freq)) %>%
+    arrange(tot) %>% pull(meas_label)
+
+  alluvial_data <- alluvial_data %>%
     mutate(
-      ref_label = factor(ref_label, levels = REF_LEVELS),
-      ta_clean = factor(ta_clean, levels = c("UOC-MP", "Russia", "Other")),
-      meas_label = factor(meas_label, levels = MEAS_LEVELS)
+      ref_label = factor(ref_label, levels = ref_order),
+      ta_clean = factor(ta_clean, levels = ta_order),
+      meas_label = factor(meas_label, levels = meas_order)
     )
 
   pA1 <- ggplot(alluvial_data,
