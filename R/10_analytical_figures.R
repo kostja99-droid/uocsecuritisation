@@ -167,7 +167,7 @@ generate_analytical_figures <- function(
                     "Dissolution")
   REF_LEVELS <- c("State", "Nation", "Identity", "Other", "Faith")
 
-  # Collapse tiny categories (n < 5) into "Other"
+  # Collapse rare categories: faith→Other (referent), dissolution→ban (measure)
   sec_alluvial <- sec %>%
     mutate(
       ta_clean = case_when(
@@ -179,14 +179,12 @@ generate_analytical_figures <- function(
         TRUE ~ "other"
       ),
       meas_clean = case_when(
-        extraordinary_measure %in% c("criminal_enforcement", "ban", "sanction",
-                                      "legislative_action", "autocephaly_initiative",
-                                      "none") ~ extraordinary_measure,
-        TRUE ~ "other"
+        extraordinary_measure == "dissolution" ~ "ban",
+        TRUE ~ extraordinary_measure
       ),
       ref_label = recode(ref_clean, !!!label_referent),
       meas_label = recode(meas_clean, !!!label_measure,
-                          "other" = "Other")
+                          "ban" = "Ban /\ndissolution")
     )
 
   # 3-axis alluvial: referent → threat actor → measure
