@@ -2,8 +2,10 @@
 # 10_analytical_figures.R — Deeper analytical visualisations
 #
 # Builds on the coded data to illustrate:
-#   Fig A1: Alluvial — referent object → threat actor → measure
-#   Fig A1b: Top securitisation pathways by juncture
+#   Fig A1: Alluvial — referent object → measure (all periods)
+#   Fig A1b: Alluvial — pre-invasion (2018–21)
+#   Fig A1c: Alluvial — post-invasion (2022–25)
+#   Fig A1d: Top securitisation pathways by juncture
 #   Fig A2: Securitisation type composition by juncture
 #   Fig A3: Measure escalation across junctures
 #   Fig A4: Threat actor shift (bump/slope chart)
@@ -75,7 +77,7 @@ MEASURE_COLORS <- c(
 SECTYPE_COLORS <- c(
   "material"    = "#2d5a7b",
   "ontological" = "#d4803a",
-  "both"        = "#6b3a8a"
+  "both"        = "#C0392B"
 )
 
 THREAT_COLORS <- c(
@@ -131,9 +133,9 @@ generate_analytical_figures <- function(
   cat(sprintf("Loaded %d securitising rows (%d with juncture assignment)\n",
               nrow(sec_raw), nrow(sec)))
 
-  # ── Fig A1: Alluvial — referent object → measure (coloured by threat actor) ──
+  # ── Fig A1: Alluvial diagrams ──
 
-  cat("\nGenerating Fig A1: Alluvial diagram...\n")
+  cat("\nGenerating Fig A1: Alluvial diagrams...\n")
 
   if (!requireNamespace("ggalluvial", quietly = TRUE)) {
     cat("  Installing ggalluvial...\n")
@@ -161,7 +163,12 @@ generate_analytical_figures <- function(
     "dissolution" = "Dissolution"
   )
 
-  # Clean threat actor (collapse minor actors)
+  MEAS_LEVELS <- c("Criminal\nenforcement", "Ban", "Sanction",
+                    "Legislative\naction", "Autocephaly\ninitiative",
+                    "None (discourse\nonly)", "Citizenship\nrevocation",
+                    "Dissolution")
+  REF_LEVELS <- c("State", "Nation", "Identity", "Other", "Faith")
+
   sec_alluvial <- sec %>%
     mutate(
       ta_clean = case_when(
@@ -172,53 +179,73 @@ generate_analytical_figures <- function(
       meas_label = recode(extraordinary_measure, !!!label_measure)
     )
 
-  # 2-axis alluvial: referent → measure, coloured by threat actor
-  alluvial_data <- sec_alluvial %>%
-    count(ref_label, ta_clean, meas_label) %>%
-    rename(freq = n) %>%
-    mutate(
-      ref_label = factor(ref_label,
-        levels = c("State", "Nation", "Identity", "Other", "Faith")),
-      ta_clean = factor(ta_clean, levels = c("UOC-MP", "Russia", "Other")),
-      meas_label = factor(meas_label,
-        levels = c("Criminal\nenforcement", "Ban", "Sanction",
-                   "Legislative\naction", "Autocephaly\ninitiative",
-                   "None (discourse\nonly)", "Citizenship\nrevocation",
-                   "Dissolution"))
-    )
+  # Helper to build one alluvial panel
+  build_alluvial <- function(data, title_text, subtitle_text) {
+    agg <- data %>%
+      count(ref_label, ta_clean, meas_label) %>%
+      rename(freq = n) %>%
+      mutate(
+        ref_label = factor(ref_label, levels = REF_LEVELS),
+        ta_clean = factor(ta_clean, levels = c("UOC-MP", "Russia", "Other")),
+        meas_label = factor(meas_label, levels = MEAS_LEVELS)
+      )
 
-  pA1 <- ggplot(alluvial_data,
-    aes(axis1 = ref_label, axis2 = meas_label, y = freq)) +
-    geom_alluvium(aes(fill = ta_clean), width = 1/4, alpha = 0.6,
-                  curve_type = "sigmoid") +
-    geom_stratum(width = 1/4, fill = "grey95", color = "grey50", linewidth = 0.3) +
-    geom_text(stat = "stratum", aes(label = after_stat(stratum)),
-              size = 3.2, lineheight = 0.9) +
-    scale_x_discrete(limits = c("Referent Object", "Extraordinary Measure"),
-                     expand = c(0.2, 0.05)) +
-    scale_fill_manual(values = ALLUVIAL_TA_COLORS,
-                      name = "Threat Actor") +
-    labs(
-      title = "Securitisation Pathways",
-      subtitle = paste0("Referent object → extraordinary measure, coloured by threat actor",
-                        " (n = ", sum(alluvial_data$freq), ")"),
-      y = NULL
-    ) +
-    theme_thesis() +
-    theme(
-      axis.text.y = element_blank(),
-      panel.grid.major.y = element_blank(),
-      axis.title.y = element_blank(),
-      legend.title = element_text(face = "bold", size = 10)
-    )
+    ggplot(agg, aes(axis1 = ref_label, axis2 = meas_label, y = freq)) +
+      geom_alluvium(aes(fill = ta_clean), width = 1/4, alpha = 0.55,
+                    color = "white", linewidth = 0.3,
+                    curve_type = "sigmoid") +
+      geom_stratum(width = 1/4, fill = "grey96", color = "grey40",
+                   linewidth = 0.4) +
+      geom_text(stat = "stratum", aes(label = after_stat(stratum)),
+                size = 3.5, lineheight = 0.85, fontface = "bold") +
+      scale_x_discrete(limits = c("Referent Object", "Extraordinary Measure"),
+                       expand = c(0.22, 0.05)) +
+      scale_fill_manual(values = ALLUVIAL_TA_COLORS, name = "Threat Actor") +
+      labs(title = title_text,
+           subtitle = paste0(subtitle_text,
+                             " (n = ", sum(agg$freq), ")"),
+           y = NULL) +
+      theme_thesis() +
+      theme(
+        axis.text.y = element_blank(),
+        panel.grid.major.y = element_blank(),
+        axis.title.y = element_blank(),
+        legend.title = element_text(face = "bold", size = 10)
+      )
+  }
+
+  # A1: Aggregate alluvial
+  pA1 <- build_alluvial(sec_alluvial,
+    "Securitisation Pathways (All Periods)",
+    "Referent object → extraordinary measure, coloured by threat actor")
 
   ggsave(file.path(output_dir, "figA1_alluvial.png"), pA1,
          width = 10, height = 7, dpi = 300, bg = "white")
   cat("  Saved figA1_alluvial.png\n")
 
-  # ── Fig A1b: Top securitisation pathways by juncture ──
+  # A1b: Pre-invasion alluvial (2018-2021)
+  sec_pre <- sec_alluvial %>% filter(!is.na(year_parsed), year_parsed <= 2021)
+  pA1_pre <- build_alluvial(sec_pre,
+    "Securitisation Pathways: Pre-Invasion (2018–21)",
+    "Referent object → extraordinary measure, coloured by threat actor")
 
-  cat("Generating Fig A1b: Pathways by juncture...\n")
+  ggsave(file.path(output_dir, "figA1b_alluvial_pre.png"), pA1_pre,
+         width = 10, height = 7, dpi = 300, bg = "white")
+  cat("  Saved figA1b_alluvial_pre.png\n")
+
+  # A1c: Post-invasion alluvial (2022-2025)
+  sec_post <- sec_alluvial %>% filter(!is.na(year_parsed), year_parsed >= 2022)
+  pA1_post <- build_alluvial(sec_post,
+    "Securitisation Pathways: Post-Invasion (2022–25)",
+    "Referent object → extraordinary measure, coloured by threat actor")
+
+  ggsave(file.path(output_dir, "figA1c_alluvial_post.png"), pA1_post,
+         width = 10, height = 7, dpi = 300, bg = "white")
+  cat("  Saved figA1c_alluvial_post.png\n")
+
+  # ── Fig A1d: Top securitisation pathways by juncture ──
+
+  cat("Generating Fig A1d: Pathways by juncture...\n")
 
   pathway_data <- sec %>%
     filter(!is.na(year_parsed)) %>%
@@ -234,7 +261,6 @@ generate_analytical_figures <- function(
       )
     )
 
-  # Identify top pathways overall (keeps figure focused)
   top_paths <- pathway_data %>%
     count(pathway, sort = TRUE) %>%
     slice_head(n = 6) %>%
@@ -247,28 +273,28 @@ generate_analytical_figures <- function(
     mutate(pct = n / sum(n)) %>%
     ungroup()
 
-  # Order: top pathways first, "Other pathways" last
   path_order <- c(top_paths, "Other pathways")
   pathway_juncture$pathway <- factor(pathway_juncture$pathway,
     levels = rev(path_order))
 
-  pA1b <- ggplot(pathway_juncture,
+  # Distinct colours spread across the spectrum
+  PATHWAY_COLORS <- c(
+    "Other pathways" = "#CCCCCC",
+    setNames(
+      c("#8B2252", "#E67E22", "#2ECC71", "#2d5a7b", "#9B59B6", "#E74C3C"),
+      top_paths
+    )
+  )
+
+  pA1d <- ggplot(pathway_juncture,
     aes(x = juncture, y = pct, fill = pathway)) +
     geom_col(width = 0.65, position = "stack") +
     geom_text(aes(label = ifelse(pct >= 0.08, paste0(round(100 * pct), "%"), "")),
               position = position_stack(vjust = 0.5),
               size = 2.8, color = "white", fontface = "bold") +
     scale_y_continuous(labels = percent, expand = expansion(mult = c(0, 0.05))) +
-    scale_fill_manual(
-      values = c(
-        "Other pathways" = "#CCCCCC",
-        setNames(
-          c("#8B2252", "#A83A5A", "#C4506A", "#2d5a7b", "#4A7A9B", "#6B9ABB"),
-          top_paths
-        )
-      ),
-      guide = guide_legend(ncol = 1, reverse = TRUE)
-    ) +
+    scale_fill_manual(values = PATHWAY_COLORS,
+                      guide = guide_legend(ncol = 1, reverse = TRUE)) +
     labs(
       title = "Dominant Securitisation Pathways Across Junctures",
       subtitle = "Top 6 referent → threat actor → measure combinations",
@@ -282,9 +308,9 @@ generate_analytical_figures <- function(
       legend.title = element_text(face = "bold", size = 10)
     )
 
-  ggsave(file.path(output_dir, "figA1b_pathways_juncture.png"), pA1b,
+  ggsave(file.path(output_dir, "figA1d_pathways_juncture.png"), pA1d,
          width = 12, height = 6.5, dpi = 300, bg = "white")
-  cat("  Saved figA1b_pathways_juncture.png\n")
+  cat("  Saved figA1d_pathways_juncture.png\n")
 
   # ── Fig A2: Securitisation type by juncture ────────────────
 
@@ -422,17 +448,20 @@ generate_analytical_figures <- function(
       label = paste0(counter, "/", total)
     )
 
+  y_max <- max(yearly$pct_counter, na.rm = TRUE)
+  label_y <- y_max * 0.92
+
   pA5 <- ggplot(yearly, aes(x = year_parsed)) +
     annotate("rect", xmin = 2017.5, xmax = 2021.5,
              ymin = -Inf, ymax = Inf,
              alpha = 0.06, fill = "#D4803A") +
-    annotate("text", x = 2019.5, y = 0.32,
+    annotate("text", x = 2019.5, y = label_y,
              label = "Counter-discourse\npresent",
              size = 3, color = "#D4803A", fontface = "italic") +
     annotate("rect", xmin = 2021.5, xmax = 2025.5,
              ymin = -Inf, ymax = Inf,
              alpha = 0.06, fill = "#2d5a7b") +
-    annotate("text", x = 2023.5, y = 0.32,
+    annotate("text", x = 2023.5, y = label_y,
              label = "Counter-discourse\nabsent",
              size = 3, color = "#2d5a7b", fontface = "italic") +
     geom_col(aes(y = pct_counter, alpha = reliable),
@@ -444,8 +473,7 @@ generate_analytical_figures <- function(
               color = ifelse(yearly$reliable, "black", "grey50")) +
     scale_x_continuous(breaks = 2018:2025) +
     scale_y_continuous(labels = percent,
-                       limits = c(0, 0.38),
-                       expand = expansion(mult = c(0, 0.05))) +
+                       expand = expansion(mult = c(0, 0.15))) +
     labs(
       title = "Reverse-Direction Securitisation Over Time",
       subtitle = "Share of claims where the Ukrainian state is framed as the threat (faded bars: n < 15)",
@@ -460,7 +488,8 @@ generate_analytical_figures <- function(
   # ── Summary ─────────────────────────────────────────────
 
   cat(sprintf("\nAll analytical figures saved to %s/\n", output_dir))
-  cat("Figures: figA1_alluvial, figA1b_pathways_juncture, figA2_sectype_juncture,\n")
+  cat("Figures: figA1_alluvial, figA1b_alluvial_pre, figA1c_alluvial_post,\n")
+  cat("         figA1d_pathways_juncture, figA2_sectype_juncture,\n")
   cat("         figA3_measure_escalation, figA4_threat_shift, figA5_counter_discourse\n")
 
   invisible(NULL)
