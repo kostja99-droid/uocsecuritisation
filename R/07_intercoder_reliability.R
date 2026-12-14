@@ -710,6 +710,84 @@ visualise_agreement <- function(
          width = 8, height = 4.5, dpi = 300, bg = "white")
   cat("Saved figK4_agreement_by_source.png\n")
 
+  # ── Fig K4b: Agreement by source, all variables (faceted) ──
+
+  both_sec_src <- merged %>% filter(manual_sec & llm_sec)
+  both_sec_src$m_type <- tolower(trimws(both_sec_src$manual_securitisation_type))
+  both_sec_src$l_type <- tolower(trimws(both_sec_src$llm_securitisation_type))
+  both_sec_src$m_ro   <- tolower(trimws(both_sec_src$manual_referent_object))
+  both_sec_src$l_ro   <- tolower(trimws(both_sec_src$llm_referent_object))
+  both_sec_src$m_ta   <- tolower(trimws(both_sec_src$manual_threat_actor))
+  both_sec_src$l_ta   <- tolower(trimws(both_sec_src$llm_threat_actor))
+  both_sec_src$m_em   <- tolower(trimws(both_sec_src$manual_extraordinary_measure))
+  both_sec_src$l_em   <- tolower(trimws(both_sec_src$llm_extraordinary_measure))
+
+  var_labels <- c(
+    "is_securitising"      = "Is securitising",
+    "securitisation_type"  = "Securitisation type",
+    "referent_object"      = "Referent object",
+    "threat_actor"         = "Threat actor",
+    "extraordinary_measure" = "Extraordinary measure"
+  )
+
+  # Helper: per-source agreement for one variable pair
+  source_var_agreement <- function(df, m_col, l_col, var_name) {
+    df$m <- df[[m_col]]; df$l <- df[[l_col]]
+    df %>%
+      filter(!is.na(m) & !is.na(l) & m != "" & l != "") %>%
+      group_by(source_label) %>%
+      summarise(variable = var_name, n = n(),
+                agree = sum(m == l), .groups = "drop")
+  }
+
+  src_var_agree <- bind_rows(
+    merged %>%
+      mutate(m = manual_sec, l = llm_sec) %>%
+      group_by(source_label) %>%
+      summarise(variable = "is_securitising", n = n(),
+                agree = sum(m == l, na.rm = TRUE), .groups = "drop"),
+    source_var_agreement(both_sec_src, "m_type", "l_type", "securitisation_type"),
+    source_var_agreement(both_sec_src, "m_ro",   "l_ro",   "referent_object"),
+    source_var_agreement(both_sec_src, "m_ta",   "l_ta",   "threat_actor"),
+    source_var_agreement(both_sec_src, "m_em",   "l_em",   "extraordinary_measure")
+  ) %>%
+    filter(n > 0) %>%
+    mutate(pct_agree = agree / n)
+
+  src_var_agree$variable <- factor(src_var_agree$variable,
+    levels = names(var_labels), labels = var_labels)
+
+  # Order sources by overall (is_securitising) agreement
+  src_order <- src_var_agree %>%
+    filter(variable == "Is securitising") %>%
+    arrange(pct_agree) %>%
+    pull(source_label)
+  src_var_agree$source_label <- factor(src_var_agree$source_label, levels = src_order)
+
+  pK4b <- ggplot(src_var_agree, aes(x = source_label, y = pct_agree)) +
+    geom_col(fill = "#4A9E6D", width = 0.6, alpha = 0.8) +
+    geom_text(aes(label = sprintf("%d/%d", agree, n)),
+              hjust = -0.1, size = 2.8, color = "grey30") +
+    scale_y_continuous(labels = scales::percent, limits = c(0, 1.25),
+                       expand = expansion(mult = c(0, 0))) +
+    coord_flip() +
+    facet_wrap(~ variable, nrow = 1) +
+    labs(
+      title = "Agreement Rate by Source and Coding Variable",
+      subtitle = "Is-securitising on all passages; other variables on agreed-securitising only",
+      x = NULL, y = "Agreement rate"
+    ) +
+    theme_thesis() +
+    theme(
+      panel.grid.major.y = element_blank(),
+      strip.text = element_text(face = "bold", size = 9),
+      axis.text.y = element_text(size = 9)
+    )
+
+  ggsave(file.path(output_dir, "figK4b_agreement_by_source_variable.png"), pK4b,
+         width = 15, height = 5, dpi = 300, bg = "white")
+  cat("Saved figK4b_agreement_by_source_variable.png\n")
+
   # ── Fig K5: Annotated Kappa walkthrough ───────────────────
   #
   # Shows the confusion matrix with marginal proportions,
