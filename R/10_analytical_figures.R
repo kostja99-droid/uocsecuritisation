@@ -184,10 +184,10 @@ generate_analytical_figures <- function(
         TRUE                          ~ "Other"
       ),
       meas_label = case_when(
-        extraordinary_measure == "criminal_enforcement" ~ "Criminal\nenforcement",
-        extraordinary_measure == "none"                 ~ "None",
-        extraordinary_measure == "autocephaly_initiative" ~ "Autocephaly\ninitiative",
-        TRUE ~ "Other\nmeasures"
+        extraordinary_measure == "criminal_enforcement"  ~ "Enforcement",
+        extraordinary_measure == "none"                  ~ "None",
+        extraordinary_measure == "autocephaly_initiative" ~ "Autocephaly",
+        TRUE ~ "Other"
       )
     )
 
@@ -204,8 +204,7 @@ generate_analytical_figures <- function(
       ta_label   = factor(ta_label,
         levels = c("UOC-MP", "Russia", "Other")),
       meas_label = factor(meas_label,
-        levels = c("Criminal\nenforcement", "None",
-                   "Autocephaly\ninitiative", "Other\nmeasures"))
+        levels = c("Enforcement", "None", "Autocephaly", "Other"))
     )
 
   pA1 <- ggplot(alluvial_data,
@@ -216,18 +215,19 @@ generate_analytical_figures <- function(
     geom_stratum(width = 1/4, fill = "grey97", color = "grey40",
                  linewidth = 0.4) +
     geom_text(stat = "stratum", aes(label = after_stat(stratum)),
-              size = 3.2, lineheight = 0.85, fontface = "bold") +
+              size = 3.4, fontface = "bold") +
     scale_x_discrete(
       limits = c("Referent Object", "Threat Actor", "Measure"),
-      expand = c(0.18, 0.05)) +
+      expand = c(0.15, 0.05)) +
     scale_fill_manual(values = ALLUVIAL_TA_COLORS, name = "Threat Actor") +
     labs(
       title = "Securitisation Pathways",
       subtitle = paste0(
         "Referent object → threat actor → extraordinary measure",
-        "  (n = ", sum(alluvial_data$freq), ";\n",
-        "'Other measures' = ban, sanction, legislative action, ",
-        "citizenship revocation, dissolution)"),
+        "  (n = ", sum(alluvial_data$freq), ")\n",
+        "Enforcement = criminal enforcement; ",
+        "Other = ban, sanction, legislative action, ",
+        "citizenship revocation, dissolution"),
       y = NULL
     ) +
     theme_thesis() +
