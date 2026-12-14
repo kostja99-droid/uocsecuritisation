@@ -156,14 +156,14 @@ generate_analytical_figures <- function(
     "sanction" = "Sanction",
     "legislative_action" = "Legislative\naction",
     "autocephaly_initiative" = "Autocephaly\ninitiative",
-    "none" = "None (discourse\nonly)",
+    "none" = "None",
     "citizenship_revocation" = "Citizenship\nrevocation",
     "dissolution" = "Dissolution"
   )
 
   MEAS_LEVELS <- c("Criminal\nenforcement", "Ban", "Sanction",
                     "Legislative\naction", "Autocephaly\ninitiative",
-                    "None (discourse\nonly)", "Citizenship\nrevocation",
+                    "None", "Citizenship\nrevocation",
                     "Dissolution")
   REF_LEVELS <- c("State", "Nation", "Identity", "Other", "Faith")
 
@@ -192,31 +192,31 @@ generate_analytical_figures <- function(
     count(ref_label, ta_clean, meas_label) %>%
     rename(freq = n)
 
-  # Hand-tuned order: interleave small and large categories for label legibility
-  # Factor levels stack bottom-to-top in ggalluvial
+  # Order to minimise flow crossings: dominant pathway (State→UOC-MP→Criminal
+  # enforcement) runs straight across the bottom. Factor levels stack bottom-to-top.
   alluvial_data <- alluvial_data %>%
     mutate(
       ref_label = factor(ref_label,
-        levels = c("State", "Other", "Identity", "Nation")),
+        levels = c("State", "Other", "Nation", "Identity")),
       ta_clean = factor(ta_clean,
-        levels = c("UOC-MP", "Other", "Russia")),
+        levels = c("UOC-MP", "Russia", "Other")),
       meas_label = factor(meas_label,
-        levels = c("Criminal\nenforcement", "Sanction",
-                   "None (discourse\nonly)", "Citizenship\nrevocation",
+        levels = c("Criminal\nenforcement", "None",
                    "Autocephaly\ninitiative", "Ban /\ndissolution",
-                   "Legislative\naction"))
+                   "Legislative\naction", "Sanction",
+                   "Citizenship\nrevocation"))
     )
 
   pA1 <- ggplot(alluvial_data,
     aes(axis1 = ref_label, axis2 = ta_clean,
         axis3 = meas_label, y = freq)) +
-    geom_alluvium(aes(fill = ta_clean), width = 1/5, alpha = 0.55,
-                  color = "white", linewidth = 0.3,
+    geom_alluvium(aes(fill = ta_clean), width = 1/6, alpha = 0.6,
+                  color = "grey90", linewidth = 0.15,
                   curve_type = "sigmoid") +
-    geom_stratum(width = 1/5, fill = "grey96", color = "grey40",
-                 linewidth = 0.4) +
+    geom_stratum(width = 1/6, fill = "grey97", color = "grey50",
+                 linewidth = 0.35) +
     geom_text(stat = "stratum", aes(label = after_stat(stratum)),
-              size = 3.2, lineheight = 0.85, fontface = "bold") +
+              size = 3, lineheight = 0.85, fontface = "bold") +
     scale_x_discrete(
       limits = c("Referent Object", "Threat Actor", "Extraordinary Measure"),
       expand = c(0.15, 0.05)) +
