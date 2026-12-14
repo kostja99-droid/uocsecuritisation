@@ -495,6 +495,15 @@ visualise_agreement <- function(
   llm    <- read.csv(key_path,   stringsAsFactors = FALSE, fileEncoding = "UTF-8")
   merged <- inner_join(manual, llm, by = "sample_id", suffix = c("", ".llm"))
 
+  # Exclude passages where manual coding is NA (source text unavailable)
+  manual_na <- is.na(merged$manual_is_securitising) |
+               trimws(merged$manual_is_securitising) == "" |
+               tolower(trimws(merged$manual_is_securitising)) == "na"
+  if (sum(manual_na) > 0) {
+    cat(sprintf("Excluded %d passages (source unavailable)\n", sum(manual_na)))
+    merged <- merged[!manual_na, ]
+  }
+
   merged$manual_sec <- tolower(trimws(merged$manual_is_securitising)) == "true"
   merged$llm_sec    <- tolower(trimws(merged$llm_is_securitising)) == "true"
 
@@ -556,9 +565,11 @@ visualise_agreement <- function(
     for (v in vars) {
       m_col <- both_sec[[v[[2]]]]
       l_col <- both_sec[[v[[3]]]]
-      if (length(unique(c(m_col, l_col))) > 1) {
-        kv <- kappa2(data.frame(m_col, l_col))
-        av <- sum(m_col == l_col) / length(m_col)
+      valid <- !is.na(m_col) & !is.na(l_col) & m_col != "" & l_col != ""
+      m_v <- m_col[valid]; l_v <- l_col[valid]
+      if (length(m_v) >= 5 && length(unique(c(m_v, l_v))) > 1) {
+        kv <- kappa2(data.frame(m_v, l_v))
+        av <- sum(m_v == l_v) / length(m_v)
         kappa_results <- rbind(kappa_results, data.frame(
           variable = v[[1]], kappa = kv$value, agreement = av))
       }
@@ -665,14 +676,16 @@ visualise_agreement <- function(
 
   merged$agree_sec <- merged$manual_sec == merged$llm_sec
   source_agree <- merged %>%
+    filter(!is.na(agree_sec)) %>%
     group_by(source_label) %>%
     summarise(
       n = n(),
-      agree = sum(agree_sec),
+      agree = sum(agree_sec, na.rm = TRUE),
       disagree = n - agree,
       pct_agree = agree / n,
       .groups = "drop"
     ) %>%
+    filter(n > 0) %>%
     arrange(desc(pct_agree))
 
   source_agree$source_label <- factor(source_agree$source_label,
