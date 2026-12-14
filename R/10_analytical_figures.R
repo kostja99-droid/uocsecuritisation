@@ -167,77 +167,80 @@ generate_analytical_figures <- function(
                     "Dissolution")
   REF_LEVELS <- c("State", "Nation", "Identity", "Other", "Faith")
 
-  # Collapse rare categories: faith→Other (referent), dissolution→ban (measure)
+  # ── Alluvial data prep ──
+  # Left axis: 4 referent categories (faith merged into Other)
+  # Middle axis: 3 threat actor categories
+  # Right axis: 4 measure categories (smaller measures grouped)
   sec_alluvial <- sec %>%
     mutate(
-      ta_clean = case_when(
+      ta_label = case_when(
         threat_actor %in% c("UOC-MP", "Russia") ~ threat_actor,
         TRUE ~ "Other"
       ),
-      ref_clean = case_when(
-        referent_object %in% c("state", "nation", "identity") ~ referent_object,
-        TRUE ~ "other"
+      ref_label = case_when(
+        referent_object == "state"    ~ "State",
+        referent_object == "nation"   ~ "Nation",
+        referent_object == "identity" ~ "Identity",
+        TRUE                          ~ "Other"
       ),
-      meas_clean = case_when(
-        extraordinary_measure == "dissolution" ~ "ban",
-        TRUE ~ extraordinary_measure
-      ),
-      ref_label = recode(ref_clean, !!!label_referent),
-      meas_label = recode(meas_clean, !!!label_measure,
-                          "ban" = "Ban /\ndissolution")
+      meas_label = case_when(
+        extraordinary_measure == "criminal_enforcement" ~ "Criminal\nenforcement",
+        extraordinary_measure == "none"                 ~ "None",
+        extraordinary_measure == "autocephaly_initiative" ~ "Autocephaly\ninitiative",
+        TRUE ~ "Other\nmeasures"
+      )
     )
 
-  # 3-axis alluvial: referent → threat actor → measure
   alluvial_data <- sec_alluvial %>%
-    count(ref_label, ta_clean, meas_label) %>%
-    rename(freq = n)
+    count(ref_label, ta_label, meas_label, name = "freq")
 
-  # Order to minimise flow crossings: dominant pathway (State→UOC-MP→Criminal
-  # enforcement) runs straight across the bottom. Factor levels stack bottom-to-top.
+  # Factor order: bottom-to-top in ggalluvial. Align dominant flows so they
+  # run straight across — State→UOC-MP→Criminal enforcement at the bottom,
+  # Russia-linked measures in the middle, tiny categories at the top.
   alluvial_data <- alluvial_data %>%
     mutate(
-      ref_label = factor(ref_label,
+      ref_label  = factor(ref_label,
         levels = c("State", "Other", "Nation", "Identity")),
-      ta_clean = factor(ta_clean,
+      ta_label   = factor(ta_label,
         levels = c("UOC-MP", "Russia", "Other")),
       meas_label = factor(meas_label,
         levels = c("Criminal\nenforcement", "None",
-                   "Autocephaly\ninitiative", "Ban /\ndissolution",
-                   "Legislative\naction", "Sanction",
-                   "Citizenship\nrevocation"))
+                   "Autocephaly\ninitiative", "Other\nmeasures"))
     )
 
   pA1 <- ggplot(alluvial_data,
-    aes(axis1 = ref_label, axis2 = ta_clean,
+    aes(axis1 = ref_label, axis2 = ta_label,
         axis3 = meas_label, y = freq)) +
-    geom_alluvium(aes(fill = ta_clean), width = 1/6, alpha = 0.6,
-                  color = "grey90", linewidth = 0.15,
-                  curve_type = "sigmoid") +
-    geom_stratum(width = 1/6, fill = "grey97", color = "grey50",
-                 linewidth = 0.35) +
+    geom_alluvium(aes(fill = ta_label), width = 1/6, alpha = 0.55,
+                  color = NA, curve_type = "sigmoid") +
+    geom_stratum(width = 1/6, fill = "grey97", color = "grey40",
+                 linewidth = 0.4) +
     geom_text(stat = "stratum", aes(label = after_stat(stratum)),
-              size = 3, lineheight = 0.85, fontface = "bold") +
+              size = 3.2, lineheight = 0.85, fontface = "bold") +
     scale_x_discrete(
-      limits = c("Referent Object", "Threat Actor", "Extraordinary Measure"),
-      expand = c(0.15, 0.05)) +
+      limits = c("Referent\nObject", "Threat\nActor", "Extraordinary\nMeasure"),
+      expand = c(0.12, 0.05)) +
     scale_fill_manual(values = ALLUVIAL_TA_COLORS, name = "Threat Actor") +
     labs(
       title = "Securitisation Pathways",
       subtitle = paste0(
         "Referent object → threat actor → extraordinary measure",
-        " (n = ", sum(alluvial_data$freq), ")"),
+        "  (n = ", sum(alluvial_data$freq), ";\n",
+        "'Other measures' = ban, sanction, legislative action, ",
+        "citizenship revocation, dissolution)"),
       y = NULL
     ) +
     theme_thesis() +
     theme(
-      axis.text.y = element_blank(),
+      axis.text.y     = element_blank(),
       panel.grid.major.y = element_blank(),
-      axis.title.y = element_blank(),
-      legend.title = element_text(face = "bold", size = 10)
+      axis.title.y    = element_blank(),
+      legend.title    = element_text(face = "bold", size = 10),
+      plot.subtitle   = element_text(size = 9, color = "grey40")
     )
 
   ggsave(file.path(output_dir, "figA1_alluvial.png"), pA1,
-         width = 11, height = 7, dpi = 300, bg = "white")
+         width = 10, height = 6.5, dpi = 300, bg = "white")
   cat("  Saved figA1_alluvial.png\n")
 
   # ── Fig A1b: Top securitisation pathways by juncture ──
