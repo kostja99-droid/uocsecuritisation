@@ -418,7 +418,7 @@ generate_analytical_figures <- function(
     filter(!is.na(year_parsed)) %>%
     mutate(
       pct_counter = counter / total,
-      reliable = total >= 5,
+      reliable = total >= 15,
       label = paste0(counter, "/", total)
     )
 
@@ -448,7 +448,7 @@ generate_analytical_figures <- function(
                        expand = expansion(mult = c(0, 0.05))) +
     labs(
       title = "Reverse-Direction Securitisation Over Time",
-      subtitle = "Share of claims where the Ukrainian state is framed as the threat (faded bars: n < 5)",
+      subtitle = "Share of claims where the Ukrainian state is framed as the threat (faded bars: n < 15)",
       x = NULL, y = "Share of claims"
     ) +
     theme_thesis()
