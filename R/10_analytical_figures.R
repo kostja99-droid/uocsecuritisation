@@ -211,15 +211,15 @@ generate_analytical_figures <- function(
   pA1 <- ggplot(alluvial_data,
     aes(axis1 = ref_label, axis2 = ta_label,
         axis3 = meas_label, y = freq)) +
-    geom_alluvium(aes(fill = ta_label), width = 1/6, alpha = 0.55,
+    geom_alluvium(aes(fill = ta_label), width = 1/4, alpha = 0.55,
                   color = NA, curve_type = "sigmoid") +
-    geom_stratum(width = 1/6, fill = "grey97", color = "grey40",
+    geom_stratum(width = 1/4, fill = "grey97", color = "grey40",
                  linewidth = 0.4) +
     geom_text(stat = "stratum", aes(label = after_stat(stratum)),
               size = 3.2, lineheight = 0.85, fontface = "bold") +
     scale_x_discrete(
-      limits = c("Referent\nObject", "Threat\nActor", "Extraordinary\nMeasure"),
-      expand = c(0.12, 0.05)) +
+      limits = c("Referent Object", "Threat Actor", "Measure"),
+      expand = c(0.18, 0.05)) +
     scale_fill_manual(values = ALLUVIAL_TA_COLORS, name = "Threat Actor") +
     labs(
       title = "Securitisation Pathways",
@@ -235,12 +235,13 @@ generate_analytical_figures <- function(
       axis.text.y     = element_blank(),
       panel.grid.major.y = element_blank(),
       axis.title.y    = element_blank(),
+      panel.border    = element_blank(),
       legend.title    = element_text(face = "bold", size = 10),
       plot.subtitle   = element_text(size = 9, color = "grey40")
     )
 
   ggsave(file.path(output_dir, "figA1_alluvial.png"), pA1,
-         width = 10, height = 6.5, dpi = 300, bg = "white")
+         width = 11, height = 6.5, dpi = 300, bg = "white")
   cat("  Saved figA1_alluvial.png\n")
 
   # ── Fig A1b: Top securitisation pathways by juncture ──
