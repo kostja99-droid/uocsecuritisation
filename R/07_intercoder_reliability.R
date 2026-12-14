@@ -147,6 +147,97 @@ draw_validation_sample <- function(
 }
 
 
+# ── Step 1b: Supplement validation sample with new source ──
+
+supplement_validation_sample <- function(
+    source_type = "dess_statement",
+    coded_path = file.path("output", "llm_coded_full.csv"),
+    sample_path = file.path("output", "validation_sample.csv"),
+    key_path = file.path("output", "validation_llm_key.csv"),
+    n_per_stratum = 6,
+    seed = 99
+) {
+  coded <- read.csv(coded_path, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+  existing_sample <- read.csv(sample_path, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+  existing_key <- read.csv(key_path, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+
+  max_id <- max(existing_sample$sample_id, existing_key$sample_id, na.rm = TRUE)
+  cat(sprintf("Existing sample has %d passages (max sample_id = %d)\n",
+              nrow(existing_sample), max_id))
+
+  # Filter to the new source only
+  new_source <- coded %>% filter(doc_content_type == source_type)
+  cat(sprintf("Found %d passages from %s\n", nrow(new_source), source_type))
+
+  new_source$source_label <- case_when(
+    new_source$doc_content_type == "speech"              ~ "Zelensky",
+    new_source$doc_content_type == "poroshenko_speech"    ~ "Poroshenko",
+    new_source$doc_content_type == "rada_stenogram"       ~ "Rada",
+    new_source$doc_content_type == "sbu_press_release"    ~ "SBU",
+    new_source$doc_content_type == "dess_statement"       ~ "DESS",
+    TRUE                                                 ~ "Other"
+  )
+
+  new_source$sec_label <- ifelse(
+    tolower(new_source$is_securitising) == "true", "securitising", "not_securitising"
+  )
+
+  strata <- new_source %>% count(source_label, sec_label)
+  cat("\nNew source strata:\n")
+  print(as.data.frame(strata), row.names = FALSE)
+
+  set.seed(seed)
+  supplement <- new_source %>%
+    group_by(source_label, sec_label) %>%
+    slice(sample(dplyr::row_number())) %>%
+    slice_head(n = n_per_stratum) %>%
+    ungroup()
+
+  supplement <- supplement[sample(nrow(supplement)), ]
+  supplement$sample_id <- seq(max_id + 1, max_id + nrow(supplement))
+
+  cat(sprintf("\nSupplementary sample: %d passages\n", nrow(supplement)))
+
+  # Build coding sheet (same format as original)
+  new_coding <- supplement %>%
+    select(sample_id, doc_id, source_label, doc_date, doc_title, doc_url, passage) %>%
+    mutate(
+      manual_is_securitising     = NA_character_,
+      manual_securitisation_type = NA_character_,
+      manual_referent_object     = NA_character_,
+      manual_threat_actor        = NA_character_,
+      manual_extraordinary_measure = NA_character_,
+      manual_confidence          = NA_integer_,
+      manual_notes               = NA_character_
+    )
+
+  new_key <- supplement %>%
+    select(
+      sample_id, doc_id,
+      llm_is_securitising     = is_securitising,
+      llm_securitisation_type = securitisation_type,
+      llm_referent_object     = referent_object,
+      llm_threat_actor        = threat_actor,
+      llm_extraordinary_measure = extraordinary_measure,
+      llm_confidence          = confidence,
+      llm_coder_notes         = coder_notes
+    )
+
+  # Append to existing files
+  combined_sample <- bind_rows(existing_sample, new_coding)
+  combined_key <- bind_rows(existing_key, new_key)
+
+  write_csv_bom(combined_sample, sample_path)
+  write_csv_bom(combined_key, key_path)
+
+  cat(sprintf("Updated %s: now %d passages total\n", sample_path, nrow(combined_sample)))
+  cat(sprintf("Updated %s: now %d passages total\n", key_path, nrow(combined_key)))
+  cat("\nCode the new passages in validation_sample.csv, then re-run compute_kappa()\n")
+
+  invisible(supplement)
+}
+
+
 # ── Step 2: Compute Cohen's Kappa ────────────────────────
 
 compute_kappa <- function(
