@@ -192,22 +192,19 @@ generate_analytical_figures <- function(
     count(ref_label, ta_clean, meas_label) %>%
     rename(freq = n)
 
-  # Order each axis by magnitude (largest at top = last in factor levels)
-  ref_order <- alluvial_data %>%
-    group_by(ref_label) %>% summarise(tot = sum(freq)) %>%
-    arrange(tot) %>% pull(ref_label)
-  ta_order <- alluvial_data %>%
-    group_by(ta_clean) %>% summarise(tot = sum(freq)) %>%
-    arrange(tot) %>% pull(ta_clean)
-  meas_order <- alluvial_data %>%
-    group_by(meas_label) %>% summarise(tot = sum(freq)) %>%
-    arrange(tot) %>% pull(meas_label)
-
+  # Hand-tuned order: interleave small and large categories for label legibility
+  # Factor levels stack bottom-to-top in ggalluvial
   alluvial_data <- alluvial_data %>%
     mutate(
-      ref_label = factor(ref_label, levels = ref_order),
-      ta_clean = factor(ta_clean, levels = ta_order),
-      meas_label = factor(meas_label, levels = meas_order)
+      ref_label = factor(ref_label,
+        levels = c("State", "Other", "Identity", "Nation")),
+      ta_clean = factor(ta_clean,
+        levels = c("UOC-MP", "Other", "Russia")),
+      meas_label = factor(meas_label,
+        levels = c("Criminal\nenforcement", "Sanction",
+                   "None (discourse\nonly)", "Citizenship\nrevocation",
+                   "Autocephaly\ninitiative", "Ban /\ndissolution",
+                   "Legislative\naction"))
     )
 
   pA1 <- ggplot(alluvial_data,
@@ -270,7 +267,7 @@ generate_analytical_figures <- function(
     mutate(pathway = ifelse(pathway %in% top_paths, pathway, "Other pathways")) %>%
     count(juncture, pathway) %>%
     group_by(juncture) %>%
-    mutate(pct = n / sum(n)) %>%
+    mutate(pct = n / sum(n), total = sum(n), reliable = sum(n) >= 15) %>%
     ungroup()
 
   path_order <- c(top_paths, "Other pathways")
@@ -288,16 +285,22 @@ generate_analytical_figures <- function(
 
   pA1b <- ggplot(pathway_juncture,
     aes(x = juncture, y = pct, fill = pathway)) +
-    geom_col(width = 0.65, position = "stack") +
+    geom_col(aes(alpha = reliable), width = 0.65, position = "stack") +
+    scale_alpha_manual(values = c("TRUE" = 1, "FALSE" = 0.35), guide = "none") +
     geom_text(aes(label = ifelse(pct >= 0.08, paste0(round(100 * pct), "%"), "")),
               position = position_stack(vjust = 0.5),
               size = 2.8, color = "white", fontface = "bold") +
-    scale_y_continuous(labels = percent, expand = expansion(mult = c(0, 0.05))) +
+    geom_text(data = pathway_juncture %>% distinct(juncture, total, reliable),
+              aes(x = juncture, y = 1.03, label = paste0("n=", total),
+                  fill = NULL, color = reliable),
+              size = 3, fontface = "plain", show.legend = FALSE) +
+    scale_color_manual(values = c("TRUE" = "grey40", "FALSE" = "grey70")) +
+    scale_y_continuous(labels = percent, expand = expansion(mult = c(0, 0.08))) +
     scale_fill_manual(values = PATHWAY_COLORS,
                       guide = guide_legend(ncol = 1, reverse = TRUE)) +
     labs(
       title = "Dominant Securitisation Pathways Across Junctures",
-      subtitle = "Top 6 referent → threat actor → measure combinations",
+      subtitle = "Top 6 referent → threat actor → measure combinations (faded: n < 15)",
       x = NULL, y = "Share of securitising claims",
       fill = "Pathway"
     ) +
@@ -324,22 +327,24 @@ generate_analytical_figures <- function(
     mutate(
       total = sum(n),
       pct = n / total,
-      label = paste0(round(100 * pct), "%")
+      label = paste0(round(100 * pct), "%"),
+      reliable = total >= 15
     ) %>%
     ungroup() %>%
     mutate(securitisation_type = factor(securitisation_type,
       levels = c("material", "both", "ontological")))
 
   pA2 <- ggplot(sectype_data, aes(x = juncture, y = pct, fill = securitisation_type)) +
-    geom_col(width = 0.65, position = "stack") +
+    geom_col(aes(alpha = reliable), width = 0.65, position = "stack") +
+    scale_alpha_manual(values = c("TRUE" = 1, "FALSE" = 0.35), guide = "none") +
     geom_text(aes(label = ifelse(pct >= 0.08, label, "")),
               position = position_stack(vjust = 0.5), size = 3.2, color = "white",
               fontface = "bold") +
-    # Add n labels at top
-    geom_text(data = sectype_data %>% distinct(juncture, total),
+    geom_text(data = sectype_data %>% distinct(juncture, total, reliable),
               aes(x = juncture, y = 1.03, label = paste0("n=", total),
-                  fill = NULL),
-              size = 3, color = "grey40") +
+                  fill = NULL, color = reliable),
+              size = 3, fontface = "plain", show.legend = FALSE) +
+    scale_color_manual(values = c("TRUE" = "grey40", "FALSE" = "grey70")) +
     scale_fill_manual(
       values = SECTYPE_COLORS,
       labels = c("Material", "Both", "Ontological")
@@ -347,7 +352,7 @@ generate_analytical_figures <- function(
     scale_y_continuous(labels = percent, expand = expansion(mult = c(0, 0.08))) +
     labs(
       title = "Securitisation Type Across Junctures",
-      subtitle = "Ontological framing fuses with material framing over time",
+      subtitle = "Ontological framing fuses with material framing over time (faded: n < 15)",
       x = NULL, y = "Share of securitising claims"
     ) +
     theme_thesis()
@@ -405,7 +410,7 @@ generate_analytical_figures <- function(
   ta_data <- sec_dated %>%
     count(juncture, threat_actor) %>%
     group_by(juncture) %>%
-    mutate(pct = n / sum(n)) %>%
+    mutate(pct = n / sum(n), total = sum(n), reliable = total >= 15) %>%
     ungroup() %>%
     mutate(threat_actor = factor(threat_actor,
       levels = c("UOC-MP", "Russia", "other", "internal", "none")))
@@ -414,18 +419,25 @@ generate_analytical_figures <- function(
   ta_main <- ta_data %>%
     filter(threat_actor %in% c("UOC-MP", "Russia"))
 
+  ta_n_labels <- ta_data %>% distinct(juncture, total, reliable)
+
   pA4 <- ggplot(ta_main, aes(x = juncture, y = pct, color = threat_actor,
                               group = threat_actor)) +
-    geom_line(linewidth = 1.5, alpha = 0.8) +
-    geom_point(size = 4) +
+    geom_line(aes(alpha = reliable), linewidth = 1.5) +
+    geom_point(aes(alpha = reliable), size = 4) +
+    scale_alpha_manual(values = c("TRUE" = 0.8, "FALSE" = 0.3), guide = "none") +
     geom_text(aes(label = paste0(round(100 * pct), "%")),
               vjust = -1.2, size = 3.5, fontface = "bold", show.legend = FALSE) +
+    geom_text(data = ta_n_labels,
+              aes(x = juncture, y = -0.04, label = paste0("n=", total)),
+              color = ifelse(ta_n_labels$reliable, "grey40", "grey70"),
+              size = 3, inherit.aes = FALSE, show.legend = FALSE) +
     scale_color_manual(values = THREAT_COLORS) +
-    scale_y_continuous(labels = percent, limits = c(0, 1),
+    scale_y_continuous(labels = percent, limits = c(-0.08, 1),
                        expand = expansion(mult = c(0.02, 0.1))) +
     labs(
       title = "Threat Actor Shift Across Junctures",
-      subtitle = "Russia dominates pre-invasion discourse; UOC-MP overtakes post-2022",
+      subtitle = "Russia dominates pre-invasion discourse; UOC-MP overtakes post-2022 (faded: n < 15)",
       x = NULL, y = "Share of securitising claims"
     ) +
     theme_thesis()
