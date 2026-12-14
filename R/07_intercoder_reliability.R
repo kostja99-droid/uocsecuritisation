@@ -694,8 +694,8 @@ visualise_agreement <- function(
   pK4 <- ggplot(source_agree, aes(x = source_label, y = pct_agree)) +
     geom_col(fill = "#4A9E6D", width = 0.6, alpha = 0.8) +
     geom_text(aes(label = sprintf("%d/%d", agree, n)),
-              hjust = -0.1, size = 3.5) +
-    scale_y_continuous(labels = scales::percent, limits = c(0, 1.15),
+              hjust = 1.15, size = 3.5, color = "white", fontface = "bold") +
+    scale_y_continuous(labels = scales::percent, limits = c(0, 1),
                        expand = expansion(mult = c(0, 0))) +
     coord_flip() +
     labs(
@@ -769,7 +769,7 @@ visualise_agreement <- function(
     geom_text(aes(label = sprintf("%d/%d", agree, n)),
               hjust = 1.15, size = 2.8, color = "white", fontface = "bold") +
     scale_y_continuous(labels = scales::percent, limits = c(0, 1),
-                       expand = expansion(mult = c(0, 0.02))) +
+                       expand = expansion(mult = c(0, 0))) +
     coord_flip() +
     facet_wrap(~ variable, nrow = 1) +
     labs(
