@@ -468,6 +468,101 @@ compute_kappa <- function(
   cat("  < 0.20 poor | 0.21-0.40 fair | 0.41-0.60 moderate\n")
   cat("  0.61-0.80 substantial | 0.81+ almost perfect\n")
 
+  # ── 6. Confidence-stratified analysis ──
+  cat("\n")
+  cat(strrep("=", 60), "\n")
+  cat("CONFIDENCE-STRATIFIED ANALYSIS\n")
+  cat(strrep("=", 60), "\n\n")
+
+  # Retrieve LLM confidence from the full coded CSV (the key file may be empty)
+  full_coded <- tryCatch(
+    read.csv("output/llm_coded_full.csv", stringsAsFactors = FALSE),
+    error = function(e) NULL
+  )
+  if (!is.null(full_coded) && "confidence" %in% names(full_coded)) {
+    conf_lookup <- full_coded %>%
+      filter(!is.na(confidence) & confidence != "" & confidence != "NA") %>%
+      distinct(doc_id, .keep_all = TRUE) %>%
+      select(doc_id, llm_conf = confidence)
+    conf_lookup$llm_conf <- as.integer(conf_lookup$llm_conf)
+
+    merged <- merged %>%
+      left_join(conf_lookup, by = "doc_id")
+
+    n_with_conf <- sum(!is.na(merged$llm_conf))
+    cat(sprintf("LLM confidence available for %d/%d validation passages\n\n", n_with_conf, nrow(merged)))
+
+    if (n_with_conf >= 10) {
+      # Manual confidence distribution
+      merged$manual_conf <- suppressWarnings(as.integer(merged$manual_confidence))
+
+      cat("LLM confidence distribution in validation sample:\n")
+      conf_dist <- table(merged$llm_conf, useNA = "always")
+      print(conf_dist)
+      cat("\n")
+
+      cat("Manual confidence distribution:\n")
+      manual_dist <- table(merged$manual_conf, useNA = "always")
+      print(manual_dist)
+      cat("\n")
+
+      # Stratified kappa: high confidence (3) vs lower (1-2)
+      high_conf <- merged %>% filter(llm_conf == 3)
+      low_conf  <- merged %>% filter(llm_conf %in% c(1, 2))
+
+      cat(strrep("-", 60), "\n")
+      cat("STRATIFIED BY LLM CONFIDENCE\n")
+      cat(strrep("-", 60), "\n\n")
+
+      if (nrow(high_conf) >= 5 && length(unique(high_conf$manual_sec)) > 1 &&
+          length(unique(high_conf$llm_sec)) > 1) {
+        k_high <- tryCatch(kappa2(data.frame(high_conf$manual_sec, high_conf$llm_sec)),
+                           error = function(e) NULL)
+        agree_high <- sum(high_conf$manual_sec == high_conf$llm_sec) / nrow(high_conf)
+        if (!is.null(k_high)) {
+          cat(sprintf("High confidence (3):  n=%d  κ=%.3f  agreement=%.1f%%\n",
+                      nrow(high_conf), k_high$value, agree_high * 100))
+        } else {
+          cat(sprintf("High confidence (3):  n=%d  κ=N/A (insufficient variation)  agreement=%.1f%%\n",
+                      nrow(high_conf), agree_high * 100))
+        }
+      } else {
+        agree_high <- if (nrow(high_conf) > 0) sum(high_conf$manual_sec == high_conf$llm_sec) / nrow(high_conf) else NA
+        cat(sprintf("High confidence (3):  n=%d  agreement=%.1f%% (too few for Kappa)\n",
+                    nrow(high_conf), if (!is.na(agree_high)) agree_high * 100 else 0))
+      }
+
+      if (nrow(low_conf) >= 5 && length(unique(low_conf$manual_sec)) > 1 &&
+          length(unique(low_conf$llm_sec)) > 1) {
+        k_low <- tryCatch(kappa2(data.frame(low_conf$manual_sec, low_conf$llm_sec)),
+                          error = function(e) NULL)
+        agree_low <- sum(low_conf$manual_sec == low_conf$llm_sec) / nrow(low_conf)
+        if (!is.null(k_low)) {
+          cat(sprintf("Lower confidence (1-2): n=%d  κ=%.3f  agreement=%.1f%%\n",
+                      nrow(low_conf), k_low$value, agree_low * 100))
+        } else {
+          cat(sprintf("Lower confidence (1-2): n=%d  κ=N/A (insufficient variation)  agreement=%.1f%%\n",
+                      nrow(low_conf), agree_low * 100))
+        }
+      } else {
+        agree_low <- if (nrow(low_conf) > 0) sum(low_conf$manual_sec == low_conf$llm_sec) / nrow(low_conf) else NA
+        cat(sprintf("Lower confidence (1-2): n=%d  agreement=%.1f%% (too few for Kappa)\n",
+                    nrow(low_conf), if (!is.na(agree_low)) agree_low * 100 else 0))
+      }
+
+      # Per-level breakdown
+      cat("\nAgreement by individual LLM confidence level:\n")
+      for (lev in sort(unique(merged$llm_conf[!is.na(merged$llm_conf)]))) {
+        sub <- merged %>% filter(llm_conf == lev)
+        ag <- sum(sub$manual_sec == sub$llm_sec) / nrow(sub)
+        cat(sprintf("  Level %d: n=%d  agreement=%.1f%%\n", lev, nrow(sub), ag * 100))
+      }
+      cat("\n")
+    }
+  } else {
+    cat("LLM confidence data not available (output/llm_coded_full.csv not found or missing confidence column).\n\n")
+  }
+
   sink()
   cat(sprintf("\nFull report saved to: %s\n", report_path))
 
@@ -966,6 +1061,102 @@ visualise_agreement <- function(
   draw_kappa_walkthrough()
   dev.off()
   cat("Saved figK5_kappa_walkthrough.png\n")
+
+  # ── Fig K6: Agreement by LLM confidence level ──────────────
+
+  # Retrieve LLM confidence from the full coded CSV
+  full_coded <- tryCatch(
+    read.csv("output/llm_coded_full.csv", stringsAsFactors = FALSE),
+    error = function(e) NULL
+  )
+  if (!is.null(full_coded) && "confidence" %in% names(full_coded)) {
+    conf_lookup <- full_coded %>%
+      filter(!is.na(confidence) & confidence != "" & confidence != "NA") %>%
+      distinct(doc_id, .keep_all = TRUE) %>%
+      select(doc_id, llm_conf = confidence)
+    conf_lookup$llm_conf <- as.integer(conf_lookup$llm_conf)
+
+    merged <- merged %>%
+      left_join(conf_lookup, by = "doc_id")
+
+    conf_agree <- merged %>%
+      filter(!is.na(llm_conf)) %>%
+      mutate(conf_label = factor(
+        case_when(llm_conf == 1 ~ "1 — Low",
+                  llm_conf == 2 ~ "2 — Medium",
+                  llm_conf == 3 ~ "3 — High"),
+        levels = c("1 — Low", "2 — Medium", "3 — High")
+      )) %>%
+      group_by(conf_label) %>%
+      summarise(
+        n = n(),
+        agree = sum(manual_sec == llm_sec),
+        pct = agree / n,
+        .groups = "drop"
+      )
+
+    if (nrow(conf_agree) > 0 && sum(conf_agree$n) >= 10) {
+      pK6 <- ggplot(conf_agree, aes(x = conf_label, y = pct)) +
+        geom_col(fill = "#2d5a7b", width = 0.5, alpha = 0.85) +
+        geom_text(aes(label = sprintf("%d/%d\n(%.0f%%)", agree, n, pct * 100)),
+                  vjust = -0.3, size = 3.5, fontface = "bold", color = "#2d5a7b") +
+        scale_y_continuous(labels = scales::percent, limits = c(0, 1.15),
+                           expand = expansion(mult = c(0, 0))) +
+        labs(
+          title = "Agreement Rate by LLM Confidence Level",
+          subtitle = "Binary is-securitising agreement, stratified by LLM self-reported confidence",
+          x = "LLM confidence", y = "Agreement rate"
+        ) +
+        theme_thesis() +
+        theme(panel.grid.major.x = element_blank())
+
+      ggsave(file.path(output_dir, "figK6_agreement_by_confidence.png"), pK6,
+             width = 7, height = 5, dpi = 300, bg = "white")
+      cat("Saved figK6_agreement_by_confidence.png\n")
+    }
+
+    # ── Fig K7: LLM confidence distribution (full corpus) ──────
+
+    sec_coded <- tryCatch(
+      read.csv("output/llm_coded_securitising.csv", stringsAsFactors = FALSE),
+      error = function(e) NULL
+    )
+
+    if (!is.null(sec_coded) && "confidence" %in% names(sec_coded)) {
+      corpus_conf <- sec_coded %>%
+        filter(!is.na(confidence) & confidence != "" & confidence != "NA") %>%
+        mutate(conf_int = as.integer(confidence)) %>%
+        filter(!is.na(conf_int)) %>%
+        mutate(conf_label = factor(
+          case_when(conf_int == 1 ~ "1 — Low",
+                    conf_int == 2 ~ "2 — Medium",
+                    conf_int == 3 ~ "3 — High"),
+          levels = c("1 — Low", "2 — Medium", "3 — High")
+        )) %>%
+        count(conf_label) %>%
+        mutate(pct = n / sum(n))
+
+      pK7 <- ggplot(corpus_conf, aes(x = conf_label, y = n)) +
+        geom_col(fill = "#4A9E6D", width = 0.5, alpha = 0.85) +
+        geom_text(aes(label = sprintf("%d\n(%.0f%%)", n, pct * 100)),
+                  vjust = -0.3, size = 3.5, fontface = "bold", color = "#4A9E6D") +
+        scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+        labs(
+          title = "LLM Confidence Distribution Across Corpus",
+          subtitle = sprintf("Self-reported confidence for %d securitising passages",
+                             sum(corpus_conf$n)),
+          x = "LLM confidence level", y = "Number of passages"
+        ) +
+        theme_thesis() +
+        theme(panel.grid.major.x = element_blank())
+
+      ggsave(file.path(output_dir, "figK7_confidence_distribution.png"), pK7,
+             width = 7, height = 5, dpi = 300, bg = "white")
+      cat("Saved figK7_confidence_distribution.png\n")
+    }
+  } else {
+    cat("Skipping confidence figures (LLM confidence data not available)\n")
+  }
 
   cat(sprintf("\nAll ICR figures saved to %s/\n", output_dir))
 
