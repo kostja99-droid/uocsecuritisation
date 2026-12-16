@@ -261,60 +261,61 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
                                      all_df = all_ta, disc_df = disc_ta,
                                      best_df = best, pess_df = pessimistic))
 
-  names(tbl_rows) <- c("Juncture",
-                        "n", "UOC-MP", "Russia",
-                        "n", "UOC-MP", "Russia",
-                        "UOC-MP", "Russia",
-                        "UOC-MP", "Russia")
+  # Insert group header as a data row above the actual data
+  adj_label <- sprintf("Adj. (%.0f%%)", 100 * flip_rate)
+  pess_label <- sprintf("Pess. (%.0f%%)", 200 * flip_rate)
+
+  group_row <- data.frame(
+    V1 = "", V2 = "All sources", V3 = "", V4 = "",
+    V5 = "Discourse only", V6 = "", V7 = "",
+    V8 = adj_label, V9 = "",
+    V10 = pess_label, V11 = "",
+    stringsAsFactors = FALSE
+  )
+  names(group_row) <- paste0("V", 1:11)
+  names(tbl_rows)  <- paste0("V", 1:11)
+
+  col_headers <- c("Juncture",
+                    "n", "UOC-MP", "Russia",
+                    "n", "UOC-MP", "Russia",
+                    "UOC-MP", "Russia",
+                    "UOC-MP", "Russia")
+
+  display_df <- rbind(group_row, tbl_rows)
+  names(display_df) <- col_headers
+
+  ndata <- nrow(tbl_rows)
+
+  # Styling: bold for the group-header row, plain for data rows
+  core_face <- matrix("plain", nrow = ndata + 1, ncol = 11)
+  core_face[1, ] <- "bold"
+
+  core_size <- matrix(10, nrow = ndata + 1, ncol = 11)
+  core_size[1, ] <- 10
+
+  core_fill <- matrix("white", nrow = ndata + 1, ncol = 11)
+  core_fill[1, ] <- "grey78"
+  for (i in 2:(ndata + 1)) {
+    core_fill[i, ] <- ifelse(i %% 2 == 0, "grey95", "white")
+  }
 
   theme_tbl <- ttheme_minimal(
     base_size = 10,
     core = list(
-      fg_params = list(fontface = "plain", hjust = 0.5, x = 0.5),
-      bg_params = list(fill = c("grey95", "white"), col = "grey80")
+      fg_params = list(
+        fontface = core_face,
+        fontsize = core_size,
+        hjust = 0.5, x = 0.5
+      ),
+      bg_params = list(fill = core_fill, col = "grey80")
     ),
     colhead = list(
       fg_params = list(fontface = "bold", fontsize = 9, hjust = 0.5, x = 0.5),
       bg_params = list(fill = "grey85", col = "grey80")
-    ),
-    rowhead = list(
-      fg_params = list(fontface = "plain", hjust = 0, x = 0.05)
     )
   )
 
-  g_tbl <- tableGrob(tbl_rows, rows = NULL, theme = theme_tbl)
-
-  # Add spanning group headers above the column headers
-  # Column indices: 1=Juncture, 2-4=All sources, 5-7=Discourse only,
-  #                 8-9=Adjusted, 10-11=Pessimistic
-  g_tbl <- gtable::gtable_add_rows(g_tbl, heights = unit(0.7, "cm"), pos = 0)
-
-  span_gp <- gpar(fontface = "bold", fontsize = 10)
-  span_bg <- gpar(fill = "grey78", col = "grey80")
-
-  g_tbl <- gtable::gtable_add_grob(g_tbl,
-    list(
-      rectGrob(gp = span_bg),
-      textGrob("All sources", gp = span_gp)
-    ), t = 1, l = 2, r = 4, z = c(1, 2))
-
-  g_tbl <- gtable::gtable_add_grob(g_tbl,
-    list(
-      rectGrob(gp = span_bg),
-      textGrob("Discourse only", gp = span_gp)
-    ), t = 1, l = 5, r = 7, z = c(1, 2))
-
-  g_tbl <- gtable::gtable_add_grob(g_tbl,
-    list(
-      rectGrob(gp = span_bg),
-      textGrob(sprintf("Adjusted (%.0f%%)", 100 * flip_rate), gp = span_gp)
-    ), t = 1, l = 8, r = 9, z = c(1, 2))
-
-  g_tbl <- gtable::gtable_add_grob(g_tbl,
-    list(
-      rectGrob(gp = span_bg),
-      textGrob(sprintf("Pessimistic (%.0f%%)", 200 * flip_rate), gp = span_gp)
-    ), t = 1, l = 10, r = 11, z = c(1, 2))
+  g_tbl <- tableGrob(display_df, rows = NULL, theme = theme_tbl)
 
   title_grob <- textGrob(
     "Sensitivity Analysis: Threat-Actor Shares by Juncture",
@@ -332,7 +333,7 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
     title_grob, subtitle_grob,
     g_tbl,
     ncol = 1,
-    heights = unit(c(1.2, 0.8, nrow(tbl_rows) * 0.6 + 2.2), "cm"),
+    heights = unit(c(1.2, 0.8, (ndata + 1) * 0.6 + 1.8), "cm"),
     padding = unit(0.5, "cm")
   )
 
