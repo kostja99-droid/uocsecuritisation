@@ -13,6 +13,9 @@
 
 library(dplyr)
 library(tidyr)
+library(ggplot2)
+library(gridExtra)
+library(grid)
 
 run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) {
 
@@ -213,6 +216,107 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
   report <- readLines(sink_file)
   cat(paste(report, collapse = "\n"))
   cat("\n")
+
+  # ── Summary table as PNG ─────────────────────────────────
+
+  # Build a combined table: all sources | discourse only | bias-adjusted | pessimistic
+  jlevels <- levels(sec$juncture)
+
+  build_row <- function(j, all_df, disc_df, best_df, pess_df) {
+    get_pct <- function(df, actor) {
+      r <- df %>% filter(juncture == j, threat_actor == actor)
+      if (nrow(r) == 0) return(NA)
+      r$share[1]
+    }
+    get_n <- function(df) {
+      r <- df %>% filter(juncture == j)
+      if (nrow(r) == 0) return(0)
+      r$total[1]
+    }
+    get_adj <- function(df, col) {
+      r <- df %>% filter(juncture == j)
+      if (nrow(r) == 0) return(NA)
+      r[[col]][1] / r$total[1]
+    }
+
+    fmt <- function(val) ifelse(is.na(val), "—", sprintf("%.0f%%", 100 * val))
+
+    data.frame(
+      Juncture  = as.character(j),
+      n_all     = get_n(all_df),
+      UOC_all   = fmt(get_pct(all_df, "UOC-MP")),
+      Rus_all   = fmt(get_pct(all_df, "Russia")),
+      n_disc    = get_n(disc_df),
+      UOC_disc  = fmt(get_pct(disc_df, "UOC-MP")),
+      Rus_disc  = fmt(get_pct(disc_df, "Russia")),
+      UOC_adj   = fmt(get_adj(best_df, "uoc_adj")),
+      Rus_adj   = fmt(get_adj(best_df, "russia_adj")),
+      UOC_pess  = fmt(get_adj(pess_df, "uoc_adj")),
+      Rus_pess  = fmt(get_adj(pess_df, "russia_adj")),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  tbl_rows <- do.call(rbind, lapply(jlevels, build_row,
+                                     all_df = all_ta, disc_df = disc_ta,
+                                     best_df = best, pess_df = pessimistic))
+
+  names(tbl_rows) <- c("Juncture",
+                        "n", "UOC-MP", "Russia",
+                        "n", "UOC-MP", "Russia",
+                        "UOC-MP", "Russia",
+                        "UOC-MP", "Russia")
+
+  theme_tbl <- ttheme_minimal(
+    base_size = 10,
+    core = list(
+      fg_params = list(fontface = "plain", hjust = 0.5, x = 0.5),
+      bg_params = list(fill = c("grey95", "white"), col = "grey80")
+    ),
+    colhead = list(
+      fg_params = list(fontface = "bold", fontsize = 9, hjust = 0.5, x = 0.5),
+      bg_params = list(fill = "grey85", col = "grey80")
+    ),
+    rowhead = list(
+      fg_params = list(fontface = "plain", hjust = 0, x = 0.05)
+    )
+  )
+
+  g_tbl <- tableGrob(tbl_rows, rows = NULL, theme = theme_tbl)
+
+  # Add spanning headers
+  header1 <- textGrob("All sources", gp = gpar(fontface = "bold", fontsize = 10))
+  header2 <- textGrob("Discourse only", gp = gpar(fontface = "bold", fontsize = 10))
+  header3 <- textGrob(sprintf("Adjusted (%.0f%%)", 100 * flip_rate),
+                       gp = gpar(fontface = "bold", fontsize = 10))
+  header4 <- textGrob(sprintf("Pessimistic (%.0f%%)", 200 * flip_rate),
+                       gp = gpar(fontface = "bold", fontsize = 10))
+
+  title_grob <- textGrob(
+    "Sensitivity Analysis: Threat-Actor Shares by Juncture",
+    gp = gpar(fontface = "bold", fontsize = 13),
+    vjust = 0.5
+  )
+  subtitle_grob <- textGrob(
+    sprintf("Misattribution rate: %d/%d (%.1f%%) from validation sample (n = %d agreed-securitising)",
+            n_flip, n_llm_uoc, 100 * flip_rate, n_both_sec),
+    gp = gpar(fontsize = 9, col = "grey40"),
+    vjust = 0.5
+  )
+
+  full <- arrangeGrob(
+    title_grob, subtitle_grob,
+    g_tbl,
+    ncol = 1,
+    heights = unit(c(1.2, 0.8, nrow(tbl_rows) * 0.6 + 1.5), "cm"),
+    padding = unit(0.5, "cm")
+  )
+
+  png(file.path(output_dir, "figS1_sensitivity_table.png"),
+      width = 11, height = 4.5, units = "in", res = 300, bg = "white")
+  grid.draw(full)
+  dev.off()
+  cat("Saved figS1_sensitivity_table.png\n")
 
   invisible(list(
     check1_discourse = disc_ta,
