@@ -13,9 +13,8 @@
 
 library(dplyr)
 library(tidyr)
-library(ggplot2)
-library(gridExtra)
-library(grid)
+library(flextable)
+library(officer)
 
 run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) {
 
@@ -217,9 +216,8 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
   cat(paste(report, collapse = "\n"))
   cat("\n")
 
-  # ── Summary table as PNG ─────────────────────────────────
+  # ── Summary table as Word (.docx) ─────────────────────────
 
-  # Build a combined table: all sources | discourse only | bias-adjusted | pessimistic
   jlevels <- levels(sec$juncture)
 
   build_row <- function(j, all_df, disc_df, best_df, pess_df) {
@@ -238,7 +236,6 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
       if (nrow(r) == 0) return(NA)
       r[[col]][1] / r$total[1]
     }
-
     fmt <- function(val) ifelse(is.na(val), "—", sprintf("%.0f%%", 100 * val))
 
     data.frame(
@@ -261,87 +258,49 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
                                      all_df = all_ta, disc_df = disc_ta,
                                      best_df = best, pess_df = pessimistic))
 
-  # Insert group header as a data row above the actual data
-  adj_label <- sprintf("Adj. (%.0f%%)", 100 * flip_rate)
-  pess_label <- sprintf("Pess. (%.0f%%)", 200 * flip_rate)
+  names(tbl_rows) <- c("Juncture",
+                        "n", "UOC-MP", "Russia",
+                        "n ", "UOC-MP ", "Russia ",
+                        "UOC-MP  ", "Russia  ",
+                        "UOC-MP   ", "Russia   ")
 
-  group_row <- data.frame(
-    V1 = "", V2 = "All sources", V3 = "", V4 = "",
-    V5 = "Discourse only", V6 = "", V7 = "",
-    V8 = adj_label, V9 = "",
-    V10 = pess_label, V11 = "",
-    stringsAsFactors = FALSE
-  )
-  names(group_row) <- paste0("V", 1:11)
-  names(tbl_rows)  <- paste0("V", 1:11)
+  adj_label <- sprintf("Adjusted (%.0f%%)", 100 * flip_rate)
+  pess_label <- sprintf("Pessimistic (%.0f%%)", 200 * flip_rate)
 
-  col_headers <- c("Juncture",
-                    "n", "UOC-MP", "Russia",
-                    "n", "UOC-MP", "Russia",
-                    "UOC-MP", "Russia",
-                    "UOC-MP", "Russia")
-
-  display_df <- rbind(group_row, tbl_rows)
-  names(display_df) <- col_headers
-
-  ndata <- nrow(tbl_rows)
-
-  # Styling: bold for the group-header row, plain for data rows
-  core_face <- matrix("plain", nrow = ndata + 1, ncol = 11)
-  core_face[1, ] <- "bold"
-
-  core_size <- matrix(10, nrow = ndata + 1, ncol = 11)
-  core_size[1, ] <- 10
-
-  core_fill <- matrix("white", nrow = ndata + 1, ncol = 11)
-  core_fill[1, ] <- "grey78"
-  for (i in 2:(ndata + 1)) {
-    core_fill[i, ] <- ifelse(i %% 2 == 0, "grey95", "white")
-  }
-
-  theme_tbl <- ttheme_minimal(
-    base_size = 10,
-    core = list(
-      fg_params = list(
-        fontface = core_face,
-        fontsize = core_size,
-        hjust = 0.5, x = 0.5
-      ),
-      bg_params = list(fill = core_fill, col = "grey80")
-    ),
-    colhead = list(
-      fg_params = list(fontface = "bold", fontsize = 9, hjust = 0.5, x = 0.5),
-      bg_params = list(fill = "grey85", col = "grey80")
+  ft <- flextable(tbl_rows) %>%
+    add_header_row(
+      values = c("", "All sources", "Discourse only", adj_label, pess_label),
+      colwidths = c(1, 3, 3, 2, 2)
+    ) %>%
+    set_header_labels(
+      "n"          = "n",
+      "UOC-MP"     = "UOC-MP",  "Russia"     = "Russia",
+      "n "         = "n",
+      "UOC-MP "    = "UOC-MP",  "Russia "    = "Russia",
+      "UOC-MP  "   = "UOC-MP",  "Russia  "   = "Russia",
+      "UOC-MP   "  = "UOC-MP",  "Russia   "  = "Russia"
+    ) %>%
+    align(align = "center", part = "all") %>%
+    align(j = 1, align = "left", part = "body") %>%
+    bold(part = "header") %>%
+    fontsize(size = 10, part = "all") %>%
+    font(fontname = "Times New Roman", part = "all") %>%
+    border_remove() %>%
+    hline_top(border = fp_border(width = 2), part = "header") %>%
+    hline(i = 1, border = fp_border(width = 1), part = "header") %>%
+    hline(i = 2, border = fp_border(width = 1), part = "header") %>%
+    hline_bottom(border = fp_border(width = 2), part = "body") %>%
+    autofit() %>%
+    set_caption(
+      sprintf("Sensitivity Analysis: Threat-Actor Shares by Juncture (misattribution rate: %d/%d, %.1f%%)",
+              n_flip, n_llm_uoc, 100 * flip_rate)
     )
-  )
 
-  g_tbl <- tableGrob(display_df, rows = NULL, theme = theme_tbl)
-
-  title_grob <- textGrob(
-    "Sensitivity Analysis: Threat-Actor Shares by Juncture",
-    gp = gpar(fontface = "bold", fontsize = 13),
-    vjust = 0.5
-  )
-  subtitle_grob <- textGrob(
-    sprintf("Misattribution rate: %d/%d (%.1f%%) from validation sample (n = %d agreed-securitising)",
-            n_flip, n_llm_uoc, 100 * flip_rate, n_both_sec),
-    gp = gpar(fontsize = 9, col = "grey40"),
-    vjust = 0.5
-  )
-
-  full <- arrangeGrob(
-    title_grob, subtitle_grob,
-    g_tbl,
-    ncol = 1,
-    heights = unit(c(1.2, 0.8, (ndata + 1) * 0.6 + 1.8), "cm"),
-    padding = unit(0.5, "cm")
-  )
-
-  png(file.path(output_dir, "figS1_sensitivity_table.png"),
-      width = 11, height = 5, units = "in", res = 300, bg = "white")
-  grid.draw(full)
-  dev.off()
-  cat("Saved figS1_sensitivity_table.png\n")
+  docx_path <- file.path(output_dir, "figS1_sensitivity_table.docx")
+  doc <- read_docx() %>%
+    body_add_flextable(ft)
+  print(doc, target = docx_path)
+  cat(sprintf("Saved %s\n", docx_path))
 
   invisible(list(
     check1_discourse = disc_ta,
