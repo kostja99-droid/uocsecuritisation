@@ -59,11 +59,6 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
   cat(strrep("=", 60), "\n")
   cat("CHECK 1: COMPOSITION EFFECT (DISCOURSE SOURCES ONLY)\n")
   cat(strrep("=", 60), "\n\n")
-  cat("Question: Is the Russia -> UOC-MP shift driven by SBU\n")
-  cat("press releases entering the corpus after 2022?\n\n")
-  cat("Method: Recompute threat-actor shares using only the\n")
-  cat("three discourse sources (Zelensky, Poroshenko, Rada),\n")
-  cat("excluding SBU and DESS.\n\n")
 
   discourse_sources <- c("Zelensky", "Poroshenko", "Rada")
   disc <- sec %>% filter(source_label %in% discourse_sources)
@@ -115,29 +110,6 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
                 ifelse(nrow(rus) > 0, 100 * rus$share, 0)))
   }
 
-  cat("\n── Interpretation ──\n\n")
-  # Check whether UOC-MP still leads in J2+ even without SBU
-  j2_disc <- disc_ta %>% filter(juncture == "J2: Invasion")
-  if (nrow(j2_disc) > 0) {
-    j2_uoc <- j2_disc %>% filter(threat_actor == "UOC-MP")
-    j2_rus <- j2_disc %>% filter(threat_actor == "Russia")
-    j2_total <- j2_disc$total[1]
-    uoc_leads <- nrow(j2_uoc) > 0 && nrow(j2_rus) > 0 && j2_uoc$n > j2_rus$n
-    if (uoc_leads) {
-      cat(sprintf("UOC-MP still leads Russia in J2 among discourse sources\n"))
-      cat(sprintf("(%d vs %d out of %d), confirming the shift is not purely\n",
-                  j2_uoc$n, j2_rus$n, j2_total))
-      cat("a composition effect of the SBU entering the corpus.\n")
-    } else {
-      cat("UOC-MP does NOT lead Russia in J2 among discourse sources.\n")
-      cat("The shift may be partly driven by SBU composition.\n")
-    }
-    cat(sprintf("\nNote: Discourse sources contribute only %d claims in J2,\n",
-                j2_total))
-    cat("so percentages rest on small numbers. The low count itself\n")
-    cat("reflects the shift from rhetorical to executive securitisation.\n")
-  }
-
   # ══════════════════════════════════════════════════════════
   # CHECK 2: Model bias adjustment
   # ══════════════════════════════════════════════════════════
@@ -146,10 +118,6 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
   cat(strrep("=", 60), "\n")
   cat("CHECK 2: MODEL BIAS ADJUSTMENT (UOC-MP/RUSSIA MISATTRIBUTION)\n")
   cat(strrep("=", 60), "\n\n")
-  cat("Question: Does the LLM systematically code 'UOC-MP' where\n")
-  cat("the human coder would say 'Russia', inflating UOC-MP's share?\n\n")
-  cat("Method: Measure the flip rate from the validation sample,\n")
-  cat("then apply it as a correction to the corpus shares.\n\n")
 
   # Step 1: Compute the flip rate from validation data
   val <- tryCatch(
@@ -234,38 +202,6 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
   cat("── Pessimistic bound (2x rate) ──\n")
   pessimistic <- adjust(corpus_ta, 2 * flip_rate, "double the validation rate")
 
-  # Summary
-  cat("── Interpretation ──\n\n")
-  j2_best <- best %>% filter(juncture == "J2: Invasion")
-  j2_pess <- pessimistic %>% filter(juncture == "J2: Invasion")
-
-  if (nrow(j2_best) > 0) {
-    cat(sprintf("In J2 (invasion), the original UOC-MP share is %.0f%%.\n",
-                100 * j2_best$uoc_mp / j2_best$total))
-    cat(sprintf("At the best-estimate correction (%.1f%%): UOC-MP %.0f%% vs Russia %.0f%%.\n",
-                100 * flip_rate, j2_best$uoc_pct, j2_best$russia_pct))
-    cat(sprintf("At the pessimistic bound (%.1f%%): UOC-MP %.0f%% vs Russia %.0f%%.\n",
-                200 * flip_rate, j2_pess$uoc_pct, j2_pess$russia_pct))
-    cat("\n")
-
-    if (j2_pess$uoc_adj > j2_pess$russia_adj) {
-      cat("RESULT: Even at double the estimated error rate, UOC-MP\n")
-      cat("remains the dominant threat actor in J2. The bias affects\n")
-      cat("the magnitude of the shift, not its direction.\n")
-    } else {
-      cat("RESULT: At double the error rate, Russia overtakes UOC-MP\n")
-      cat("in J2. The direction of the shift is sensitive to bias.\n")
-    }
-  }
-
-  cat("\n")
-  cat("── Limitation ──\n\n")
-  cat("The adjustment only corrects in one direction (UOC-MP -> Russia).\n")
-  cat(sprintf("The reverse (LLM codes Russia, human says UOC-MP) was %d/%d\n",
-              n_reverse, sum(both_sec$llm_threat_actor == "Russia", na.rm = TRUE)))
-  cat("in the validation sample. The correction is therefore conservative.\n")
-
-  cat("\n")
   cat(strrep("=", 60), "\n")
   cat("END OF SENSITIVITY CHECKS\n")
   cat(strrep("=", 60), "\n")
