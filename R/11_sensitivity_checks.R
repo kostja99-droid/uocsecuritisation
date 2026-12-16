@@ -36,9 +36,9 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
 
   sec$source_label <- assign_source(sec$doc_content_type)
 
-  juncture_order <- c("pre_J1", "J1_autocephaly", "inter_J1_J2",
+  juncture_order <- c("J1_autocephaly", "inter_J1_J2",
                        "J2_invasion", "J3_law", "J4_enforcement")
-  juncture_labels <- c("Pre-J1", "J1: Autocephaly", "Interlude",
+  juncture_labels <- c("J1: Autocephaly", "Interlude",
                         "J2: Invasion", "J3: Law", "J4: Enforcement")
 
   sec <- sec %>%
