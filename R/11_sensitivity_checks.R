@@ -284,13 +284,37 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
 
   g_tbl <- tableGrob(tbl_rows, rows = NULL, theme = theme_tbl)
 
-  # Add spanning headers
-  header1 <- textGrob("All sources", gp = gpar(fontface = "bold", fontsize = 10))
-  header2 <- textGrob("Discourse only", gp = gpar(fontface = "bold", fontsize = 10))
-  header3 <- textGrob(sprintf("Adjusted (%.0f%%)", 100 * flip_rate),
-                       gp = gpar(fontface = "bold", fontsize = 10))
-  header4 <- textGrob(sprintf("Pessimistic (%.0f%%)", 200 * flip_rate),
-                       gp = gpar(fontface = "bold", fontsize = 10))
+  # Add spanning group headers above the column headers
+  # Column indices: 1=Juncture, 2-4=All sources, 5-7=Discourse only,
+  #                 8-9=Adjusted, 10-11=Pessimistic
+  g_tbl <- gtable::gtable_add_rows(g_tbl, heights = unit(0.7, "cm"), pos = 0)
+
+  span_gp <- gpar(fontface = "bold", fontsize = 10)
+  span_bg <- gpar(fill = "grey78", col = "grey80")
+
+  g_tbl <- gtable::gtable_add_grob(g_tbl,
+    list(
+      rectGrob(gp = span_bg),
+      textGrob("All sources", gp = span_gp)
+    ), t = 1, l = 2, r = 4, z = c(1, 2))
+
+  g_tbl <- gtable::gtable_add_grob(g_tbl,
+    list(
+      rectGrob(gp = span_bg),
+      textGrob("Discourse only", gp = span_gp)
+    ), t = 1, l = 5, r = 7, z = c(1, 2))
+
+  g_tbl <- gtable::gtable_add_grob(g_tbl,
+    list(
+      rectGrob(gp = span_bg),
+      textGrob(sprintf("Adjusted (%.0f%%)", 100 * flip_rate), gp = span_gp)
+    ), t = 1, l = 8, r = 9, z = c(1, 2))
+
+  g_tbl <- gtable::gtable_add_grob(g_tbl,
+    list(
+      rectGrob(gp = span_bg),
+      textGrob(sprintf("Pessimistic (%.0f%%)", 200 * flip_rate), gp = span_gp)
+    ), t = 1, l = 10, r = 11, z = c(1, 2))
 
   title_grob <- textGrob(
     "Sensitivity Analysis: Threat-Actor Shares by Juncture",
@@ -308,12 +332,12 @@ run_sensitivity_checks <- function(output_dir = file.path("output", "figures")) 
     title_grob, subtitle_grob,
     g_tbl,
     ncol = 1,
-    heights = unit(c(1.2, 0.8, nrow(tbl_rows) * 0.6 + 1.5), "cm"),
+    heights = unit(c(1.2, 0.8, nrow(tbl_rows) * 0.6 + 2.2), "cm"),
     padding = unit(0.5, "cm")
   )
 
   png(file.path(output_dir, "figS1_sensitivity_table.png"),
-      width = 11, height = 4.5, units = "in", res = 300, bg = "white")
+      width = 11, height = 5, units = "in", res = 300, bg = "white")
   grid.draw(full)
   dev.off()
   cat("Saved figS1_sensitivity_table.png\n")
